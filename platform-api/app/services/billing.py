@@ -299,15 +299,17 @@ def allocate(pool, counts):
         result[key] += 1
     return {key: Decimal(value) / 100 for key, value in result.items()}
 
-# ── Daily publisher earnings ────────────────────────────────────────────────
+# ── Publisher earnings (monthly) ────────────────────────────────────────────
 #
-# Premium income is recognised day by day over the period it pays for (a 150 BDT
-# one-month plan bought on 3 Nov counts about 5 BDT on each day until 3 Dec).
-# Every finished day (Asia/Dhaka) the publisher share of that day's income is
-# split by that day's eligible Premium listens and credited to the publishers'
-# balances, so earnings grow daily and can be withdrawn at any time. A day
-# without listens keeps its pool as an unallocated liability. Months closed
-# before daily earnings started keep their monthly allocation.
+# A calendar month's pool (Asia/Dhaka) is the publisher share of the Premium income
+# that belongs to that month: each subscription, less its refunds, is spread evenly
+# over the months it covers, starting with the month it was paid. After the month
+# ends, the pool is split by that month's eligible Premium listens (one per
+# listener and audiobook) and credited to the publishers' balances once. A month
+# without listens keeps its pool as an unallocated liability.
+#
+# Earnings used to be credited day by day. A month that already has daily closes
+# (DailyEarning rows) finishes day by day, so no day is ever paid twice.
 
 DHAKA = "Asia/Dhaka"
 
@@ -323,21 +325,73 @@ def day_bounds(day: str) -> tuple[datetime, datetime]:
     return start, start + timedelta(days=1)
 
 
-async def daily_start(db) -> str:
-    """First day covered by daily earnings: the first day of the month it was switched on
-    (that month was never closed monthly). Stored so it never moves."""
-    from app.models.platform import Setting
-    row = await db.get(Setting, "earnings")
-    if row and row.value.get("daily_from"):
-        return row.value["daily_from"]
-    value = today_dhaka()[:8] + "01"
-    closed = set((await db.scalars(select(FinancialSnapshot.month))).all())
-    # Never re-cover a month that was already closed and paid monthly.
-    while value[:7] in closed:
-        value = add_months(datetime.strptime(value, "%Y-%m-%d"), 1).strftime("%Y-%m-%d")
-    db.add(Setting(key="earnings", value={"daily_from": value}))
-    await db.flush()
-    return value
+async def daily_months(db) -> set[str]:
+    """Months that were (partly) credited day by day before earnings became monthly."""
+    from app.models.platform import DailyEarning
+    return {day[:7] for day in (await db.scalars(select(DailyEarning.day))).all()}
+
+
+def month_bounds(month: str) -> tuple[datetime, datetime]:
+    from zoneinfo import ZoneInfo
+    start = datetime.strptime(month, "%Y-%m").replace(tzinfo=ZoneInfo(DHAKA))
+    return start, add_months(start, 1)
+
+
+def paid_month(order) -> str:
+    from zoneinfo import ZoneInfo
+    return utc(order.updated_at).astimezone(ZoneInfo(DHAKA)).strftime("%Y-%m")
+
+
+def month_index(first: str, month: str) -> int:
+    (y1, m1), (y2, m2) = map(int, first.split("-")), map(int, month.split("-"))
+    return (y2 * 12 + m2) - (y1 * 12 + m1)
+
+
+def covered_months(order) -> list[str]:
+    """The calendar months a subscription pays for, starting with the month it was paid."""
+    start = datetime.strptime(paid_month(order), "%Y-%m")
+    return [add_months(start, i).strftime("%Y-%m") for i in range(max(1, order.months or 1))]
+
+
+def monthly_share(net: Decimal, months: int, index: int) -> Decimal:
+    """One month's equal share of `net` in paisa; the first month takes the leftover paisa."""
+    cents, months = int((net * 100).to_integral_value(rounding=ROUND_HALF_UP)), max(1, months)
+    base = cents // months
+    return Decimal(base + (cents - base * months if index == 0 else 0)) / 100
+
+
+async def month_revenue(db, month: str) -> Decimal:
+    """Premium income that belongs to `month`: every paid subscription, less its refunds and
+    adjustments, is spread evenly over the months it covers (a 1100 BDT yearly plan adds
+    about 91.67 BDT to each of its 12 months)."""
+    start, end = month_bounds(month)
+    longest = await db.scalar(select(func.max(Order.months)).where(
+        Order.status == "success", Order.kind == "subscription")) or 1
+    orders = (await db.scalars(select(Order).where(
+        Order.status == "success", Order.kind == "subscription", Order.updated_at < end,
+        Order.updated_at >= add_months(start, -max(1, longest))))).all()
+    if not orders:
+        return Decimal("0.00")
+    deductions = dict((await db.execute(select(FinancialAdjustment.order_id, func.sum(FinancialAdjustment.amount))
+                                        .where(FinancialAdjustment.order_id.in_([o.id for o in orders]))
+                                        .group_by(FinancialAdjustment.order_id))).all())
+    # Months closed before spreading counted the whole price in the month it was paid.
+    whole = {m for m, policy in (await db.execute(select(FinancialSnapshot.month, FinancialSnapshot.policy))).all()
+             if (policy or {}).get("mode") not in ("spread", "daily")}
+    total = Decimal(0)
+    for order in orders:
+        first = paid_month(order)
+        index = month_index(first, month)
+        if first in whole or not 0 <= index < max(1, order.months or 1):
+            continue
+        net = Decimal(order.amount) - Decimal(deductions.get(order.id) or 0)
+        total += monthly_share(net, order.months, index)
+    return total
+
+
+async def month_listens(db, month: str) -> dict:
+    return dict((await db.execute(select(EligibleView.publisher_id, func.count()).where(
+        EligibleView.month == month).group_by(EligibleView.publisher_id))).all())
 
 
 async def recognised_revenue(db, day: str) -> Decimal:
@@ -395,22 +449,22 @@ async def close_day(db, day: str):
 
 
 async def close_due_days(db) -> list[str]:
-    """Close every finished day since daily earnings started (runs automatically)."""
+    """Finish the remaining finished days of months that started with daily earnings.
+    New months are never credited daily; they close as a whole."""
     from app.models.platform import DailyEarning
-    first = await daily_start(db)
-    await db.commit()
     today = today_dhaka()
-    closed = set((await db.scalars(select(DailyEarning.day).where(DailyEarning.day >= first))).all())
+    closed = set((await db.scalars(select(DailyEarning.day))).all())
     done = []
-    day = datetime.strptime(first, "%Y-%m-%d")
-    for _ in range(800):  # bounded catch-up
-        key = day.strftime("%Y-%m-%d")
-        if key >= today:
-            break
-        if key not in closed:
-            await close_day(db, key)
-            done.append(key)
-        day += timedelta(days=1)
+    for month in sorted({day[:7] for day in closed}):
+        day = datetime.strptime(month, "%Y-%m")
+        while day.strftime("%Y-%m") == month:
+            key = day.strftime("%Y-%m-%d")
+            if key >= today:
+                break
+            if key not in closed:
+                await close_day(db, key)
+                done.append(key)
+            day += timedelta(days=1)
     return done
 
 
@@ -428,7 +482,6 @@ async def today_estimate(db, publisher_id) -> dict:
 
 
 async def close_month(db, actor, month):
-    from zoneinfo import ZoneInfo
     import re
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month) or month >= month_now():
         raise HTTPException(400, "Only a completed calendar month can be closed")
@@ -438,7 +491,7 @@ async def close_month(db, actor, month):
     prior = await db.get(FinancialSnapshot, month)
     if prior:
         return prior
-    if month >= (await daily_start(db))[:7]:
+    if month in await daily_months(db):
         # Daily earnings already credited this month's publishers; the snapshot only sums them up.
         await close_due_days(db)
         await db.execute(select(Setting).where(Setting.key == "policy").with_for_update())
@@ -456,22 +509,13 @@ async def close_month(db, actor, month):
         audit(db, actor, "finance.close_month", month, revenue=str(revenue), pool=str(pool), mode="daily")
         await db.commit()
         return snapshot
-    start = datetime.strptime(month, "%Y-%m").replace(tzinfo=ZoneInfo("Asia/Dhaka"))
-    end = add_months(start, 1)
-    revenue = await db.scalar(select(func.coalesce(func.sum(Order.amount), 0)).where(
-        Order.status == "success", Order.kind == "subscription", Order.updated_at >= start, Order.updated_at < end))
+    revenue = await month_revenue(db, month)
     policy = await configuration(db)
-    deductions = await db.scalar(select(func.coalesce(func.sum(FinancialAdjustment.amount), 0)).join(
-        Order, Order.id == FinancialAdjustment.order_id).where(
-        FinancialAdjustment.month == month, Order.kind == "subscription"))
-    revenue -= deductions
     pool = (revenue * Decimal(policy["publisher_percent"]) / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    counts = dict((await db.execute(select(EligibleView.publisher_id, func.count()).where(
-        EligibleView.month == month).group_by(EligibleView.publisher_id))).all())
-    allocations = allocate(pool, counts)
+    allocations = allocate(pool, await month_listens(db, month))
     # No eligible plays: keep the pool as an unallocated liability, never platform income.
-    snapshot = FinancialSnapshot(month=month, revenue=revenue, publisher_pool=pool,
-        platform_share=revenue - pool, policy=policy | {"unallocated": str(pool - sum(allocations.values()))})
+    snapshot = FinancialSnapshot(month=month, revenue=revenue, publisher_pool=pool, platform_share=revenue - pool,
+        policy=policy | {"unallocated": str(pool - sum(allocations.values(), Decimal(0))), "mode": "spread"})
     db.add(snapshot)
     for publisher, amount in allocations.items():
         db.add(Ledger(publisher_id=publisher, month=month, amount=amount, kind="earning", reference=f"earning:{month}:{publisher}"))
@@ -486,8 +530,8 @@ def previous_month(month: str) -> str:
 
 async def close_due_months(db) -> list[str]:
     """Close every completed month that has listens or revenue and is not closed yet
-    (runs automatically; admins can still close a month by hand). Finished days are
-    credited first, so balances grow every day."""
+    (runs automatically; admins can still close a month by hand). Months that started
+    with daily earnings finish their remaining days first."""
     await close_due_days(db)
     current = month_now()
     months = set((await db.scalars(select(EligibleView.month).where(EligibleView.month < current).distinct())).all())
@@ -503,18 +547,24 @@ async def close_due_months(db) -> list[str]:
 
 
 async def month_estimate(db, publisher_id) -> dict:
-    """This month so far: earnings already credited day by day, plus today's running estimate."""
+    """This month so far: what this publisher would be credited if the month ended now."""
     month = month_now()
     policy = await configuration(db)
-    credited = await db.scalar(select(func.coalesce(func.sum(Ledger.amount), 0)).where(
-        Ledger.publisher_id == publisher_id, Ledger.kind == "earning", Ledger.month == month)) or Decimal(0)
-    today = await today_estimate(db, publisher_id)
-    total = await db.scalar(select(func.count()).select_from(EligibleView).where(EligibleView.month == month)) or 0
-    mine = await db.scalar(select(func.count()).select_from(EligibleView).where(
-        EligibleView.month == month, EligibleView.publisher_id == publisher_id)) or 0
-    return {"month": month, "estimated": str(Decimal(credited) + Decimal(today["estimated"])),
-            "credited": str(credited), "today": today, "eligible_views": mine, "all_eligible_views": total,
-            "publisher_percent": policy["publisher_percent"]}
+    counts = await month_listens(db, month)
+    total, mine = sum(counts.values()), counts.get(publisher_id, 0)
+    result = {"month": month, "eligible_views": mine, "all_eligible_views": total,
+              "publisher_percent": policy["publisher_percent"]}
+    if month in await daily_months(db):
+        # A month that started daily keeps crediting day by day until it ends.
+        credited = await db.scalar(select(func.coalesce(func.sum(Ledger.amount), 0)).where(
+            Ledger.publisher_id == publisher_id, Ledger.kind == "earning", Ledger.month == month)) or Decimal(0)
+        today = await today_estimate(db, publisher_id)
+        return result | {"mode": "daily", "estimated": str(Decimal(credited) + Decimal(today["estimated"])),
+                         "credited": str(credited), "today": today}
+    pool = (await month_revenue(db, month) * Decimal(policy["publisher_percent"]) / 100).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP)
+    estimate = (pool * mine / total).quantize(Decimal("0.01"), rounding=ROUND_DOWN) if total else Decimal("0.00")
+    return result | {"mode": "monthly", "estimated": str(estimate), "pool": str(max(pool, Decimal(0)))}
 
 
 async def premium_reminders(db) -> int:

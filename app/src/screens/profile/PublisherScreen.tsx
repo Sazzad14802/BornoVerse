@@ -385,7 +385,7 @@ export function PublisherScreen() {
               <View style={styles.earningsRow}>
                 <View style={styles.earningsItem}>
                   <Text style={styles.earningsSmallValue}>{formatMoney(dashboard.this_month.estimated)}</Text>
-                  <Text style={styles.earningsSmallLabel}>{tx('এ মাসে (আজসহ)', 'This month (incl. today)')}</Text>
+                  <Text style={styles.earningsSmallLabel}>{tx('এ মাসে (আনুমানিক)', 'This month (estimate)')}</Text>
                 </View>
                 <View style={styles.earningsItem}>
                   <Text style={styles.earningsSmallValue}>{formatMoney(dashboard.lifetime_earned)}</Text>
@@ -408,8 +408,8 @@ export function PublisherScreen() {
                       `Today so far: about ${formatMoney(today.estimated)} (${today.listens} of ${today.all_listens} eligible listens are yours). At the end of each day, ${dashboard.this_month.publisher_percent}% of that day's Premium income is shared by listens and added to your balance — withdraw any time.`,
                     )
                   : tx(
-                      `এ মাসে আপনার ${dashboard.this_month.eligible_views}টি যোগ্য শোনা (সবার ${dashboard.this_month.all_eligible_views}টি)।`,
-                      `${dashboard.this_month.eligible_views} of ${dashboard.this_month.all_eligible_views} eligible listens this month are yours.`,
+                      `এ মাসে আপনার ${dashboard.this_month.eligible_views}টি যোগ্য শোনা (সবার ${dashboard.this_month.all_eligible_views}টি)। মাস শেষে পুরো মাসের প্রিমিয়াম আয়ের ${dashboard.this_month.publisher_percent}% শোনার অনুপাতে ভাগ হয়ে ব্যালান্সে যোগ হয়, তাই চূড়ান্ত অঙ্ক বদলাতে পারে।`,
+                      `${dashboard.this_month.eligible_views} of ${dashboard.this_month.all_eligible_views} eligible listens this month are yours. When the month ends, ${dashboard.this_month.publisher_percent}% of the whole month's Premium income is shared by listens and added to your balance, so the final amount can change.`,
                     )}
               </Text>
               <AppButton label={tx('টাকা তোলার অনুরোধ', 'Request withdrawal')} icon="cash-outline" onPress={openWithdraw} />

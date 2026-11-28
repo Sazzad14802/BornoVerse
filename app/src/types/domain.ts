@@ -100,10 +100,13 @@ export interface PublisherDashboard {
   lifetime_earned: string;
   withdrawn: string;
   pending_withdrawals: string;
-  /** This month so far: credited day by day, plus today's running estimate. */
+  /** This month so far: what would be credited if the month ended now. `credited`/`today` only
+   *  appear for a month that started with daily earnings (`mode: 'daily'`). */
   this_month: {
     month: string;
     estimated: string;
+    mode?: 'monthly' | 'daily';
+    pool?: string;
     credited?: string;
     today?: { day: string; estimated: string; listens: number; all_listens: number };
     eligible_views: number;

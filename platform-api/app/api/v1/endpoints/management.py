@@ -428,7 +428,9 @@ async def adjust(data: AdjustmentInput, db: DatabaseDep, admin: AdminDep):
     if not order or order.status != "success":
         raise HTTPException(409, "A confirmed order is required")
     month = utc(order.updated_at).astimezone(ZoneInfo("Asia/Dhaka")).strftime("%Y-%m")
-    if await db.get(FinancialSnapshot, month):
+    # The order's income is spread over every month it covers; none of them may be closed yet.
+    covered = billing.covered_months(order) if order.kind == "subscription" else [month]
+    if await db.scalar(select(func.count()).select_from(FinancialSnapshot).where(FinancialSnapshot.month.in_(covered))):
         raise HTTPException(409, "Month is closed. A post-close accounting policy is required before adjustment")
     deducted = await db.scalar(select(func.coalesce(func.sum(FinancialAdjustment.amount),0)).where(FinancialAdjustment.order_id == order.id))
     if deducted + data.amount > order.amount:
