@@ -1,0 +1,371 @@
+% ============================================================
+%  BornoVerse — CSE 3200: System Development Project — Final Report
+%  Follows CSE-3200_report_template.pdf (KUET) exactly:
+%   * A4; margins top 1.2", bottom 1.0", left 1.2", right 1.0"; footer 0.4"
+%   * Times Roman; body 12pt, normal, justified, 1.5 line spacing,
+%     paragraph space before 12pt / after 6pt, no first-line indent
+%   * CHAPTER I: 14pt bold centred; 1 blank line; title 16pt bold centred; 2 blank lines
+%   * section 14pt bold left, subsection 12pt bold left (before 12pt, after 6pt)
+%   * captions 11pt normal centred; figure caption below, table caption above;
+%     every figure or table at the top or bottom of a page
+%   * Contents: "PAGE" label, front-matter entries normal with 0.5" indent,
+%     chapter entries 12pt bold, section entries as bullet items
+%   * List of Tables / Figures: 16pt bold centred title, "No. / Description / Page" header
+%   * REFERENCES: 14pt bold centred; entries 12pt, 1.2 line spacing, numbered "1.",
+%     hanging indent 0.31", space before/after 6pt (IEEE style)
+%  Compile:  pdflatex BornoVerse_Final_Report  (run 2-3 times for TOC/refs)
+% ============================================================
+\documentclass[12pt, a4paper]{report}
+
+% ---------------- EDIT THESE ONCE ----------------
+\newcommand{\AuthorA}{Saleh Sadid Mir}
+\newcommand{\RollA}{2207024}
+\newcommand{\AuthorB}{Sazzad Ahmed}
+\newcommand{\RollB}{2207026}
+\newcommand{\SupervisorName}{Md. Badiuzzaman Shuvo}
+\newcommand{\SupervisorDesignation}{Assistant Professor}
+\newcommand{\ReportDate}{December, 2026}
+\newcommand{\ProjectTitle}{BornoVerse: An Audiobook Streaming Platform with Scanned PDF-to-Audio Conversion}
+% -------------------------------------------------
+
+\usepackage[top=1.2in, bottom=1.0in, left=1.2in, right=1.0in, headheight=0.3in, headsep=0.2in, footskip=0.4in]{geometry}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{setspace}
+% Word "1.5 lines" for 12pt Times = 1.5 x 13.8pt = 20.7pt; LaTeX base is 14.5pt -> 1.43
+\setstretch{1.43}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{tocloft}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{textcase}
+\usepackage{pifont}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, shapes.multipart, fit, calc, backgrounds}
+\usepackage{pgfgantt}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+
+% ---------------- Paragraphs: justified, no indent, space before 12pt / after 6pt
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{12pt}
+\setlist{itemsep=2pt, topsep=4pt, parsep=0pt}
+\renewcommand{\arraystretch}{1.2}
+
+% ---------------- Page style: page number centred in the footer (0.4") ------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------------- Numbering: CHAPTER I, sections 1.1, figures 1.1 ------------
+\renewcommand{\thechapter}{\Roman{chapter}}
+\renewcommand{\thesection}{\arabic{chapter}.\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\renewcommand{\thefigure}{\arabic{chapter}.\arabic{figure}}
+\renewcommand{\thetable}{\arabic{chapter}.\arabic{table}}
+\renewcommand{\theequation}{\arabic{chapter}.\arabic{equation}}
+
+% ---------------- Headings --------------------------------------------------
+% CHAPTER I: 14pt bold centred at the top; 1 blank line; title 16pt bold centred; 2 blank lines
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\centering}
+  {\fontsize{14}{20}\selectfont CHAPTER \thechapter}
+  {8pt}
+  {\fontsize{16}{23}\selectfont}
+\titlespacing*{\chapter}{0pt}{-38pt}{30pt}
+% Unnumbered page titles (Acknowledgment, Abstract): 16pt bold centred; 2 blank lines
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\bfseries\centering\fontsize{16}{23}\selectfont}{}{0pt}{}
+\titlespacing*{name=\chapter,numberless}{0pt}{-38pt}{30pt}
+% Section 14pt bold left; subsection 12pt bold left; before 12pt, after 6pt
+\titleformat{\section}{\normalfont\bfseries\fontsize{14}{20}\selectfont}{\thesection}{1em}{}
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+\titleformat{\subsection}{\normalfont\bfseries\fontsize{12}{17}\selectfont}{\thesubsection}{1em}{}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+
+% ---------------- Captions: Times 11pt normal centred, before 12pt / after 6pt
+\captionsetup{font={normalfont,small}, labelfont=normalfont, justification=centering, skip=6pt}
+\captionsetup[sub]{font=small}
+\setlength{\abovecaptionskip}{12pt}
+\setlength{\belowcaptionskip}{6pt}
+
+% ---------------- Contents / List of Tables / List of Figures --------------
+\renewcommand{\contentsname}{Contents}
+\renewcommand{\listtablename}{List of Tables}
+\renewcommand{\listfigurename}{List of Figures}
+\renewcommand{\bibname}{References}
+% titles: Times 16pt bold centred, at the top, 2 blank lines after
+\setlength{\cftbeforetoctitleskip}{-14pt}
+\setlength{\cftbeforelottitleskip}{-14pt}
+\setlength{\cftbeforeloftitleskip}{-14pt}
+\setlength{\cftaftertoctitleskip}{12pt}
+\setlength{\cftafterlottitleskip}{12pt}
+\setlength{\cftafterloftitleskip}{12pt}
+\renewcommand{\cfttoctitlefont}{\hfill\normalfont\bfseries\fontsize{16}{23}\selectfont}
+\renewcommand{\cftlottitlefont}{\hfill\normalfont\bfseries\fontsize{16}{23}\selectfont}
+\renewcommand{\cftloftitlefont}{\hfill\normalfont\bfseries\fontsize{16}{23}\selectfont}
+\renewcommand{\cftaftertoctitle}{\hfill\hbox{}\par\vspace{18pt}\noindent\hfill\textbf{PAGE}}
+\renewcommand{\cftafterlottitle}{\hfill\hbox{}\par\vspace{18pt}\noindent\textbf{Table No.}\hspace{1.9in}\textbf{Description}\hfill\textbf{Page}}
+\renewcommand{\cftafterloftitle}{\hfill\hbox{}\par\vspace{18pt}\noindent\textbf{Figure No.}\hspace{1.8in}\textbf{Description}\hfill\textbf{Page}}
+% no dot leaders
+\renewcommand{\cftdotsep}{\cftnodots}
+\renewcommand{\cftchapleader}{\hfill}
+% chapter entries: 12pt bold, "CHAPTER I  Title"
+\renewcommand{\cftchappresnum}{CHAPTER }
+\setlength{\cftchapnumwidth}{7.2em}
+\renewcommand{\cftchapfont}{\normalfont\bfseries}
+\renewcommand{\cftchappagefont}{\normalfont\bfseries}
+\setlength{\cftbeforechapskip}{9pt}
+% section entries: bullet items, normal 12pt
+\setlength{\cftsecindent}{1.25in}
+\setlength{\cftsecnumwidth}{0.25in}
+\renewcommand{\cftsecpresnum}{\textbullet\hfill\setbox0=\hbox\bgroup}
+\renewcommand{\cftsecaftersnum}{\egroup}
+% subsection entries: arrow items
+\setlength{\cftsubsecindent}{1.67in}
+\setlength{\cftsubsecnumwidth}{0.25in}
+\renewcommand{\cftsubsecpresnum}{\raisebox{0.12ex}{\tikz\fill (0,0)--(0.16,0.075)--(0,0.15)--cycle;}\hfill\setbox0=\hbox\bgroup}
+\renewcommand{\cftsubsecaftersnum}{\egroup}
+% list of tables / figures entries: "2.1  Description ... page"
+\setlength{\cfttabindent}{0.28in}
+\setlength{\cfttabnumwidth}{0.57in}
+\setlength{\cftfigindent}{0.28in}
+\setlength{\cftfignumwidth}{0.57in}
+\setlength{\cftbeforetabskip}{4pt}
+\setlength{\cftbeforefigskip}{4pt}
+% front-matter entries (Title Page ... List of Figures): normal, 0.5" indent
+\makeatletter
+\newcommand*{\frontentry}[2]{\par\noindent\hspace*{0.5in}{\normalfont #1}\hfill{\normalfont #2}\par}
+% back-matter entries (Appendices, References): normal, at the margin
+\newcommand*{\backentry}[2]{\par\addvspace{9pt}\noindent{\normalfont #1}\hfill{\normalfont #2}\par}
+% References: numbered "1.", left aligned, hanging indent 0.31", 1.2 line spacing
+\renewcommand\@biblabel[1]{#1.\hfill}
+\renewenvironment{thebibliography}[1]
+  {\chapter*{\bibname}%
+   \setstretch{1.15}%
+   \list{\@biblabel{\@arabic\c@enumiv}}%
+        {\setlength{\labelwidth}{0.31in}\setlength{\leftmargin}{0.31in}%
+         \setlength{\labelsep}{0pt}\setlength{\itemsep}{6pt}\setlength{\parsep}{0pt}%
+         \setlength{\topsep}{0pt}%
+         \usecounter{enumiv}\let\p@enumiv\@empty
+         \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+   \sloppy\clubpenalty4000\widowpenalty4000\sfcode`\.\@m}
+  {\def\@noitemerr{\@latex@warning{Empty `thebibliography' environment}}\endlist}
+\makeatother
+
+% ---------------- Diagram styles ------------------------------------------
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  box/.style={draw, rectangle, align=center, font=\small, minimum height=1.0cm, inner sep=4pt},
+  rbox/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=0.9cm, inner sep=4pt},
+  dec/.style={draw, diamond, aspect=2.2, align=center, font=\small, inner sep=1pt},
+  uc/.style={draw, ellipse, align=center, font=\small, minimum height=0.75cm, minimum width=3.6cm, inner sep=1pt},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt},
+  flow/.style={->, thick},
+  actor/.pic={\draw[thick] (0,0.62) circle (0.16); \draw[thick] (0,0.46)--(0,0.05) (-0.28,0.32)--(0.28,0.32) (0,0.05)--(-0.22,-0.35) (0,0.05)--(0.22,-0.35);},
+}
+\lstset{basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, columns=fullflexible, showstringspaces=false}
+
+% one blank line of 12pt at 1.5 spacing
+\newlength{\blankline}
+\setlength{\blankline}{20.7pt}
+
+% subtle border around UI screenshots (desktop) and rounded phone bezel (mobile)
+\newcommand{\ssframe}[1]{{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.6pt}\fcolorbox{gray!60}{white}{#1}}}
+\newsavebox{\phonebox}
+\newcommand{\phoneframe}[1]{%
+  \sbox{\phonebox}{#1}%
+  \begin{tikzpicture}[baseline=0pt]
+    \begin{scope}
+      \clip[rounded corners=7pt] (0,0) rectangle (\wd\phonebox, \ht\phonebox);
+      \node[inner sep=0pt, anchor=south west] at (0,0) {\usebox{\phonebox}};
+    \end{scope}
+    \draw[rounded corners=7pt, draw=black!80, line width=1.6pt] (0,0) rectangle (\wd\phonebox, \ht\phonebox);
+  \end{tikzpicture}%
+}
+
+\begin{document}
+
+% ============================================================
+%  COVER PAGE
+%  Course 14 normal centred; title 18 bold small caps centred; 2 blank lines;
+%  By 14 normal; 3 blank lines; names 14 bold, rolls 14 normal; KUET logo
+%  1.14" x 1.0"; 2 blank lines; institution 12 bold, 1.2 spacing, at the bottom
+% ============================================================
+\begin{titlepage}
+  \setstretch{1}
+  \begin{center}
+    {\fontsize{14}{21}\selectfont CSE 3200: System Development Project\par}
+    \vspace{0.12in}
+    {\fontsize{18}{27}\selectfont\bfseries\scshape
+      BornoVerse: An Audiobook Streaming\\ Platform with Scanned PDF-to-Audio\\ Conversion\par}
+    \vspace{2\blankline}
+    {\fontsize{14}{21}\selectfont By\par}
+    \vspace{3\blankline}
+    {\fontsize{14}{21}\selectfont\bfseries \AuthorA\par}
+    {\fontsize{14}{21}\selectfont Roll: \RollA\par}
+    \vspace{4pt}
+    {\fontsize{14}{21}\selectfont\bfseries \&\par}
+    \vspace{4pt}
+    {\fontsize{14}{21}\selectfont\bfseries \AuthorB\par}
+    {\fontsize{14}{21}\selectfont Roll: \RollB\par}
+    \vspace{\blankline}
+    \includegraphics[width=1.14in, height=1.0in, keepaspectratio]{figures/kuet_logo.png}\par
+    \vspace{2\blankline}
+    \vfill
+    {\setstretch{1.15}\fontsize{12}{14}\selectfont\bfseries
+      Department of Computer Science and Engineering\\
+      Khulna University of Engineering \& Technology\\
+      Khulna 9203, Bangladesh\\
+      \ReportDate\par}
+  \end{center}
+\end{titlepage}
+
+% ============================================================
+%  TITLE PAGE (i)
+%  Title 18 bold centred; 3 blank lines; By 12 normal; 2 blank lines;
+%  names 12 bold, rolls 12 normal; 4 blank lines; Supervisor 12 bold left,
+%  name 12 bold and details 12 normal at 0.8"; institution 12 normal centred,
+%  date 16 bold centred
+% ============================================================
+\pagenumbering{roman}
+\setcounter{page}{1}
+\thispagestyle{plain}
+\phantomsection\addtocontents{toc}{\protect\frontentry{Title Page}{\thepage}}
+\begin{center}
+  \setstretch{1}\fontsize{12}{18}\selectfont
+  {\fontsize{18}{27}\selectfont\bfseries BornoVerse: An Audiobook Streaming Platform\\ with Scanned PDF-to-Audio Conversion\par}
+  \vspace{3\blankline}
+  By\par
+  \vspace{2\blankline}
+  {\bfseries \AuthorA\par}
+  Roll: \RollA\par
+  \&\par
+  {\bfseries \AuthorB\par}
+  Roll: \RollB\par
+\end{center}
+\vspace{4\blankline}
+\noindent{\bfseries Supervisor:}\par
+\vspace{-6pt}
+\noindent\hspace*{0.8in}\begin{minipage}[t]{3.55in}
+  \setstretch{1.43}\raggedright
+  {\bfseries \SupervisorName}\\
+  \SupervisorDesignation\\
+  Department of Computer Science and Engineering\\
+  Khulna University of Engineering \& Technology
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{1.6in}
+  \vspace{0.35in}
+  \centering\rule{1.5in}{0.4pt}\\ Signature
+\end{minipage}
+\vfill
+\begin{center}
+  Department of Computer Science and Engineering\\
+  Khulna University of Engineering \& Technology\\
+  Khulna 9203, Bangladesh\\
+  {\fontsize{16}{23}\selectfont\bfseries \ReportDate\par}
+\end{center}
+\clearpage
+
+% ============================================================
+%  ACKNOWLEDGMENT (ii) — 12 normal justified; "Authors" 12 bold right
+% ============================================================
+\chapter*{Acknowledgment}
+\addtocontents{toc}{\protect\frontentry{Acknowledgment}{\thepage}}
+All praise to the Almighty Allah, whose  mercy and blessings enabled us to complete the project. We are deeply grateful to our supervisor, \textbf{\SupervisorName}, \SupervisorDesignation, Department of Computer Science and Engineering, Khulna University of Engineering \& Technology, for the guidance, constructive criticism and encouragement that shaped this work from the first proposal to the final system.
+
+We are thankful to the Department of Computer Science and Engineering for offering CSE 3200: System Development Project, which gave us the opportunity to design, build, deploy and evaluate a complete software product. We also thank our classmates and the friends who tested early versions of the BornoVerse app, reported problems and suggested improvements, and our families for their constant support throughout the semester.
+
+\begin{flushright}
+  {\bfseries Authors}\\
+  \AuthorA\ (\RollA)\\
+  \AuthorB\ (\RollB)
+\end{flushright}
+
+% ============================================================
+%  ABSTRACT (iii) — within 500 words
+% ============================================================
+\chapter*{Abstract}
+\addtocontents{toc}{\protect\frontentry{Abstract}{\thepage}}
+Bangla has more than 270 million speakers, but there is only very few Bangla audiobooks, because human narration is very slow and costly. Many Bangla books exist only in scanned PDFs that can not be read by screen reader perfectly, generic text-to-speech sounds robotic and ignores chapters, and audiobook creators have no simple channel to reach listeners and earn from their creation.
+
+This project presents \textbf{BornoVerse}, an audiobook streaming platform that also turns any Bangla PDF,as well as English books, even a scanned book, into a naturally narrated, chapter-wise audiobook, and lets verified publishers share their audiobooks and earn from them. It consists of an Android app (React Native, Expo), a web administration portal (React, Vite), a Platform API (FastAPI, PostgreSQL) with a background generation worker, and an OCR and text-to-speech (TTS) service that uses third party API. Each page is rendered to an image, read by one Gemini API that also marks chapter titles, narrated by the same API, and saved page by page, so listening can start before the book is finished. A fair, fault-tolerant job queue keeps generation reliable when many users submit books at once. The platform also provides recommendations, channels, Premium subscriptions through SSLCommerz, a monthly listen-based 70\% revenue share for publishers.The platform also handles reports to maintain the integrity and safety of the community.
+
+Deployed on free cloud tiers, the system passed all 73 default backend tests and all 4 portal tests, generated 26 audiobooks (67.4 minutes of audio in 44 chapters) with a median completion time of 87 seconds, and answered catalogue requests in a median of 185 ms.
+
+% ============================================================
+%  CONTENTS, LIST OF TABLES, LIST OF FIGURES
+% ============================================================
+\clearpage
+\phantomsection\addtocontents{toc}{\protect\frontentry{Contents}{\thepage}}
+\tableofcontents
+\clearpage
+\phantomsection\addtocontents{toc}{\protect\frontentry{List of Tables}{\thepage}}
+\listoftables
+\clearpage
+\phantomsection\addtocontents{toc}{\protect\frontentry{List of Figures}{\thepage}}
+\listoffigures
+\clearpage
+
+% ============================================================
+%  MAIN MATTER
+% ============================================================
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_related}
+\input{chapters/ch3_methodology}
+\input{chapters/ch4_results}
+\input{chapters/ch5_issues}
+\input{chapters/ch6_complex}
+\input{chapters/ch7_conclusion}
+
+% ============================================================
+%  APPENDICES (one "Appendices" entry in the Contents, as in the template)
+% ============================================================
+\clearpage
+\phantomsection\addtocontents{toc}{\protect\backentry{Appendices}{\thepage}}
+\addtocontents{toc}{\protect\setcounter{tocdepth}{-2}}
+\appendix
+\renewcommand{\thechapter}{\Alph{chapter}}
+\renewcommand{\thesection}{\Alph{chapter}.\arabic{section}}
+\renewcommand{\thefigure}{\Alph{chapter}.\arabic{figure}}
+\renewcommand{\thetable}{\Alph{chapter}.\arabic{table}}
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\centering}
+  {\fontsize{14}{20}\selectfont APPENDIX \thechapter}
+  {8pt}
+  {\fontsize{16}{23}\selectfont}
+\input{chapters/appendix}
+
+% ============================================================
+%  REFERENCES (IEEE) — "REFERENCES" 14pt bold centred; 2 blank lines
+% ============================================================
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\bfseries\centering\fontsize{14}{20}\selectfont}{}{0pt}{\MakeUppercase}
+\clearpage
+\addtocontents{toc}{\protect\setcounter{tocdepth}{2}}
+\phantomsection\addtocontents{toc}{\protect\backentry{References}{\thepage}}
+\begin{thebibliography}{99}
+\input{chapters/references}
+\end{thebibliography}
+
+\end{document}

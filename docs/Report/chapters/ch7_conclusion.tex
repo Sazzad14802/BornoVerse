@@ -1,0 +1,13 @@
+% ============================================================
+%  CHAPTER VII: CONCLUSIONS
+% ============================================================
+\chapter{Conclusions}
+
+\section{Summary}
+This project built and deployed BornoVerse, an audiobook streaming platform that also turns Bangla PDFs, including scanned books, into narrated, chapter-wise audiobooks. An Android app, an admin portal, a FastAPI Platform API with a fair, fault-tolerant worker, and an OCR and TTS service using one Gemini API work together with Premium subscriptions, a monthly listen-based revenue share and moderation. On free cloud tiers it generated 26 audiobooks, finished a typical book in 87 seconds and passed all 73 backend and 4 portal tests.
+
+\section{Limitations}
+OCR and narration depend on one external API(Gemini) and its daily quota; all books use one synthetic voice; quality was judged by listening rather than measured; and only Android is supported, with payouts transferred manually.
+
+\section{Recommendations and Future Works}
+Future work includes our own Bangla voice model with several narrators (adapters for VITS~\cite{vits} and XTTS~\cite{xtts} already exist), a labelled benchmark for OCR and speech quality, text highlighted with the audio, iOS and web players, and fixing the payment defect before load testing on paid infrastructure.

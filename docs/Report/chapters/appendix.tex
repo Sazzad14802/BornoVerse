@@ -1,0 +1,40 @@
+% ============================================================
+%  APPENDICES
+% ============================================================
+\chapter{Key REST API Endpoints}
+Table~\ref{tab:api} lists the most important of the 127 endpoints of the Platform API. All paths are under \texttt{/api/v1}; the complete, interactive documentation is generated automatically at \texttt{/docs}.
+
+\begin{table}[H]
+  \centering
+  \caption{Key REST API endpoints}
+  \label{tab:api}
+  \footnotesize
+  \setstretch{1.05}
+  \renewcommand{\arraystretch}{1.02}
+  \begin{tabularx}{\textwidth}{l >{\ttfamily\raggedright\arraybackslash}p{7.6cm} X}
+    \toprule
+    \textbf{Method} & \textbf{\normalfont Endpoint} & \textbf{Purpose} \\
+    \midrule
+    POST & /auth/register/start & Send an e-mail verification code \\
+    POST & /auth/register & Create an account \\
+    POST & /auth/login & Sign in and receive a JWT \\
+    POST & /auth/supabase & Sign in with Google (via Supabase) \\
+    POST & /auth/session/renew & Renew the session token \\
+    POST & /auth/recovery & Start password recovery (6-digit code) \\
+    GET  & /audiobooks & Public catalogue with search, filters and sort \\
+    POST & /audiobooks & Create an audiobook \\
+    POST & /audiobooks/\{id\}/source & Upload the source PDF \\
+    POST & /audiobooks/\{id\}/generate & Start generation \\
+    GET  & /audiobooks/\{id\}/generation-status & Generation progress \\
+    GET  & /audiobooks/\{id\}/chapters & List chapters \\
+    POST & /audiobooks/\{id\}/play & Issue signed chapter URLs \\
+    GET  & /media/\{book\_id\}/\{chapter\_id\} & Stream a chapter with a valid grant \\
+    GET  & /me/recommendations & Recommendations from favourites \\
+    PUT  & /channels/\{id\}/follow & Follow a channel \\
+    POST & /payments & Create a payment order \\
+    POST & /payments/\{id\}/checkout & Start SSLCommerz checkout \\
+    GET  & /admin/summary & Administration overview \\
+    GET  & /admin/finance & Financial report \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

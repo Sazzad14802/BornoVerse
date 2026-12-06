@@ -1,0 +1,149 @@
+% ============================================================
+%  CHAPTER IV: IMPLEMENTATION, RESULTS AND DISCUSSIONS
+% ============================================================
+\chapter{Implementation, Results and Discussions}
+
+\section{Introduction}
+This chapter describes the implementation, the qualitative and quantitative results, and shows how the objectives were achieved.
+
+\section{Experimental Setup}
+Development used a  laptop with an Intel Core i5-1235U and 16~GB RAM. Production ran on free tiers: Render (Singapore) for the backend container, Neon PostgreSQL, Supabase Storage, Vercel for the portal, the Gemini API and the SSLCommerz sandbox. The app was tested as a release APK on an Android phone. Tests used pytest and Vitest, and GitHub Actions ran them, all migrations and the app build on every push.
+
+\section{Evaluation Metrics}
+We measured the test pass rate; the outcome of submitted audiobooks; the time to completion from creation to finished audiobook, including queue waiting; the audio produced; the throughput ratio (seconds of audio per elapsed second); and the API latency from Bangladesh (median of 20 requests). The quality of transcription, chapter detection and narration was judged by listening.
+
+\section{Dataset}
+No training data was needed, since a pre-trained model is used through its API. The evaluation used six public-domain classics for the seed catalogue (selections from Tagore, Sukumar Ray, Jibanananda Das and Aesop's fables) and PDFs uploaded through the app during development (stories, poems and multi-page documents, text and scanned). In total, 39 audiobooks were submitted to the deployed system: 30 in Bangla and 9 in English.
+
+\section{Implementation and Results}
+
+\subsection{Implemented System}
+The \textbf{Platform API} (with 127 REST endpoints) keeps business rules in service modules and generates OpenAPI documentation automatically. The \textbf{OCR and TTS service} renders pages, calls Gemini and returns WAV audio. The \textbf{Android app} (31 screens) and the \textbf{admin portal} complete the full system. Figures~\ref{fig:listener} and~\ref{fig:publisher} show the main screens of the app.
+
+\textbf{Listener features} (Figure~\ref{fig:listener}): a user signs up with a verified e-mail or Google and selects at least five favourites, that brings the recommendations on the home screen. Free audiobooks can be played , seek and speed controls, and the playback position is saved every 10 seconds. A Premium plan can be bought through SSLCommerz that  unlocks Premium audiobooks, offline downloads and background playback, and notifications is triggered for each new books from followed channels.
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-login.png}}\caption{Sign in}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-favourites.png}}\caption{Favourites}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-home.png}}\caption{Recommended}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-player.png}}\caption{Player}\end{subfigure}
+  \\[8pt]
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-plans.png}}\caption{Premium plans}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-library.png}}\caption{Library}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-notifications.png}}\caption{Notifications}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-report.png}}\caption{Report a book}\end{subfigure}
+  \caption{Main screens for listeners}
+  \label{fig:listener}
+\end{figure}
+
+\textbf{Publisher features} (Figure~\ref{fig:publisher}): a user applies with identity documents, an administrator verifies the application, and the user pays a one-time registration fee. The publisher then creates an audiobook, uploads a PDF with a progress indicator, and can listen to finished chapters while the rest of the book is still being generated. Published audiobooks appear in the publisher's channel, the analytics screen shows followers, listening time and eligible listens, and earnings are withdrawn from the publisher studio. Figure~\ref{fig:admin} shows the administrator's view of the same platform.
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-publisher-apply.png}}\caption{Apply}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-create.png}}\caption{Create}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-upload-progress.png}}\caption{Upload}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-generating.png}}\caption{Generating}\end{subfigure}
+  \\[8pt]
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-channel.png}}\caption{Channel}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-analytics.png}}\caption{Analytics}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-studio.png}}\caption{Publisher studio}\end{subfigure}\hfill
+  \begin{subfigure}[t]{0.236\textwidth}\centering\phoneframe{\includegraphics[width=\linewidth, height=8.4cm, keepaspectratio]{figures/app-profile.png}}\caption{Profile}\end{subfigure}
+  \caption{Main screens for publishers}
+  \label{fig:publisher}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}[t]{0.94\textwidth}\centering\ssframe{\includegraphics[width=\textwidth]{figures/admin-summary.png}}\caption{Overview and pending work}\end{subfigure}
+  \\[10pt]
+  \begin{subfigure}[t]{0.94\textwidth}\centering\ssframe{\includegraphics[width=\textwidth]{figures/admin-payments.jpg}}\caption{Payments}\end{subfigure}
+  \caption{Administration portal}
+  \label{fig:admin}
+\end{figure}
+
+\begin{figure}[p]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.94\textwidth}\centering\ssframe{\includegraphics[width=\textwidth]{figures/admin-people.jpg}}\caption{People and account management}\end{subfigure}
+  \\[10pt]
+  \begin{subfigure}[t]{0.94\textwidth}\centering\ssframe{\includegraphics[width=\textwidth]{figures/admin-reports.png}}\caption{Content report moderation}\end{subfigure}
+  \caption[]{Administration portal (continued)}
+\end{figure}
+
+\subsection{Qualitative Results}
+Comparing generated audiobooks with their source PDFs, scanned and text-based pages were transcribed with the same quality, including Bangla conjuncts and the \emph{dari}; story and poem titles became separate chapters while page numbers and headers were not read aloud; the narration had natural rhythm; and the first chapter of a multi-page book could be played while later pages were still being generated. The full flow also worked on the deployed system: registration, generation, publishing, sandbox payments, monthly earnings, an approved withdrawal and notifications at each step.
+
+\subsection{Quantitative Results}
+Table~\ref{tab:tests} summarises the automated tests. All 73 backend tests of the default run and all 4 portal tests passed. An additional PostgreSQL concurrency test, run on request, confirmed that quotas and order creation are atomic, but found that four simultaneous confirmations of one payment recorded four success events instead of one (see Chapter~VII).
+
+\begin{table}[tbp]
+  \centering
+  \caption{Results of the automated tests}
+  \label{tab:tests}
+  \small
+  \begin{tabular}{l r r}
+    \toprule
+    \textbf{Test area} & \textbf{Tests} & \textbf{Passed} \\
+    \midrule
+    Identity, accounts, audiobooks, library and playback & 11 & 11 \\
+    Generation service and worker & 5 & 5 \\
+    Social features and platform rules & 22 & 22 \\
+    Payments, notifications and earnings & 15 & 15 \\
+    Moderation, admin review, end-to-end flow and health & 20 & 20 \\
+    \midrule
+    \textbf{Backend total (default run)} & \textbf{73} & \textbf{73} \\
+    PostgreSQL concurrency (on request) & 1 & 0 \\
+    Admin portal (Vitest) & 4 & 4 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Of the 39 submitted audiobooks, 26 completed, 7 failed (six of them on 10--11 November 2026, while a defect in the Gemini request code was being fixed) and 6 were drafts never started. Table~\ref{tab:gen} summarises the completed books. The public catalogue endpoint answered in a median of 185~ms and the health endpoint in a median of 200~ms.
+
+\begin{table}[tbp]
+  \centering
+  \caption{Statistics of the 26 completed audiobooks}
+  \label{tab:gen}
+  \small
+  \begin{tabular}{l r}
+    \toprule
+    \textbf{Metric} & \textbf{Value} \\
+    \midrule
+    Total audio produced / chapters & 67.4 min / 44 \\
+    Audio per book (median) & 120 s \\
+    Time to completion (median) & 87 s \\
+    Time to completion (min / max) & 17 s / 9.3 h \\
+    Completed within 5 minutes & 18 of 26 (69\%) \\
+    Throughput ratio (median) & 1.09 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Analysis of the Results}
+The tests confirm that the requirements and business rules work as required. A median completion time of 87~s and a throughput ratio of 1.09 mean that a typical book is generated slightly faster than real time, and listening can start almost immediately. The long tail (up to 9.3 hours) is waiting, not processing: jobs waited for another job of the same account or for the daily quota reset, and then resumed instead of failing. A median latency below 0.2~s is good for a free tier.
+
+\section{Objective Achieved}
+Table~\ref{tab:objectives} maps each objective of Section~1.3 to its outcome.
+
+\begin{table}[tbp]
+  \centering
+  \caption{Achievement of the project objectives}
+  \label{tab:objectives}
+  \small
+  \begin{tabularx}{\textwidth}{c >{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{No.} & \textbf{Objective} & \textbf{Outcome} \\
+    \midrule
+    1 & PDF-to-audiobook pipeline & Page rendering, Gemini OCR with headings, chapter splitting and TTS; 26 books, 44 chapters \\
+    2 & Android app & 31-screen app delivered as an APK \\
+    3 & Fair, fault-tolerant generation & Aged priorities, one job per account, leases, retries, quota pauses, early playback \\
+    4 & Sustainable business model & SSLCommerz Premium plans and a monthly 70\% listen-based revenue share \\
+    5 & Administration portal & Verification, moderation, plans, policy, payouts, finance, audit \\
+    6 & Deployment and verification & Deployed on Render, Neon, Supabase, Vercel; 73/73 and 4/4 tests passed \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Conclusion}
+BornoVerse was implemented and deployed as a complete product that meets all six objectives.

@@ -107,3 +107,6 @@ google-services.json
 CLAUDE.md
 .cursor/
 .vscode/
+
+# Local session handoff notes (never commit)
+HANDOFF.md

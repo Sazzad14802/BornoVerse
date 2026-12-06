@@ -1,0 +1,39 @@
+% ============================================================
+%  CHAPTER II: RELATED WORKS
+% ============================================================
+\chapter{Related Works}
+
+\section{Introduction}
+BornoVerse touches three areas: audiobook platforms, Bangla OCR and speech synthesis. This chapter reviews each and summarises the gap.
+
+\section{Related Works}
+\textbf{Audiobook platforms.} Audible~\cite{audible} and Storytel~\cite{storytel} offer large, professionally narrated catalogues but very few Bangla titles. Local apps such as Kabbik~\cite{kabbik} provide curated, studio-narrated Bangla audiobooks.But their growth is limited by narration cost, and users cannot convert their own books or publish independently. Story channels on video platforms such as Youtube publish narrations but cannot convert a user's book.
+
+\textbf{Screen readers.} Tools such as Android TalkBack~\cite{talkback} read digital text aloud, but a scanned PDF contains only images, Bangla voices are often robotic, and page numbers and headers are read as text with no chapter navigation.
+
+\textbf{Bangla OCR.} Classical Bangla OCR segments and classifies characters~\cite{banglaocr}; general engines such as Tesseract~\cite{tesseract} support Bangla, but accuracy drops on noisy scans, and none of them returns document structure.
+
+\textbf{Speech synthesis.} Early Bangla TTS used concatenative methods~\cite{banglatts}. Neural models such as WaveNet~\cite{wavenet}, Tacotron~2~\cite{tacotron2}, VITS~\cite{vits} and XTTS~\cite{xtts} produce near-human speech but are research systems, not products.
+
+\textbf{Multimodal models.} Transformer-based~\cite{transformer} models such as Gemini~\cite{gemini, geminidocs} read text from images in many scripts, follow formatting instructions and generate speech, so one API can perform both OCR and narration. BornoVerse system is built on this capability.
+
+\section{Discussion}
+Table~\ref{tab:comparison} compares existing solutions with BornoVerse.No existing solutions can cover the whole problem rather each one solves only a part of it.Bornoverse brings all the problem together and solves it. This is the novelty of the BornoVerse  and the idea was not taken from existing source rather developed by the team.
+
+\begin{table}[tbp]
+  \centering
+  \caption{Comparison of existing solutions with BornoVerse}
+  \label{tab:comparison}
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X c c c c c}
+    \toprule
+    \textbf{Solution} & \textbf{\shortstack{Bangla\\catalogue}} & \textbf{\shortstack{Own\\PDF}} & \textbf{\shortstack{Scanned\\Bangla}} & \textbf{\shortstack{Chapter\\structure}} & \textbf{\shortstack{Creators\\earn}} \\
+    \midrule
+    Global stores (Audible, Storytel) & Very few & No & No & Yes & Not in-app \\
+    Bangla audiobook apps (e.g., Kabbik) & Curated & No & No & Yes & Studio only \\
+    Screen readers / TTS readers & -- & Yes & Limited & No & No \\
+    Story channels on video platforms & Yes & No & No & No & Ad revenue \\
+    \textbf{BornoVerse (this work)} & \textbf{Community} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{70\% share} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

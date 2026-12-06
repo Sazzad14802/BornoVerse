@@ -673,7 +673,11 @@ export function App() {
                 <input name="month" type="month" required />
               </label>
               <button>Calculate & close month</button>
-              <p>Snapshots are immutable. Months with daily earnings only sum up what was already credited.</p>
+              <p>
+                Snapshots are immutable. Each subscription is spread evenly over the months it covers (a yearly plan adds 1/12 to
+                each of its 12 months). A month's pool is the publisher share (policy) of that income, split by the month's
+                eligible listens. Older months that were credited daily only sum up what was already credited.
+              </p>
             </form>
             <DataTable
               rows={rows.snapshots}
