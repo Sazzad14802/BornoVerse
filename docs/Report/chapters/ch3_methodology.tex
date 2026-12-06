@@ -1,0 +1,291 @@
+% ============================================================
+%  CHAPTER III: METHODOLOGY
+% ============================================================
+\chapter{Methodology}
+
+\section{Introduction}
+This chapter presents the requirements, the UML models, the system architecture, the generation pipeline and the main algorithms of BornoVerse.
+
+\section{Detailed Methodology}
+Development was iterative~\cite{sommerville, pressman}: each one- to two-week iteration designed the data model and API, implemented the backend with tests, connected the clients and ended with testing on an Android device. Database migrations were done with Alembic for total 16 migration and for each push in GitHub , integration test were done .Table~\ref{tab:fr} lists the main functional requirements. The main non functional requirements were regarding reliability that is , resuming failed jobs without losing any finished pages, fareness for users in waiting, password hashing and JWT sessions, expiring links for security.  
+
+\begin{table}[tbp]
+  \centering
+  \caption{Main functional requirements}
+  \label{tab:fr}
+  \small
+  \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X l}
+    \toprule
+    \textbf{ID} & \textbf{Requirement} & \textbf{Actor} \\
+    \midrule
+    FR1 & Sign up with e-mail (verified) or Google; choose language and favourites; follow channels & Listener \\
+    FR2 & Stream with chapters, seek, speed and resume; buy Premium & Listener \\
+    FR3 & Upload a PDF, generate, follow progress, publish to a channel & Publisher \\
+    FR4 & View analytics and monthly earnings; request withdrawals & Publisher \\
+    FR5 & Report content and appeal decisions & All \\
+    FR6 & Verify publishers, moderate, manage plans and policy, approve payouts & Admin \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Problem Design and Analysis}
+There are three users (Figure~\ref{fig:usecase}): the \emph{listener}, the \emph{publisher}, and \emph{the admin}.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{tikzpicture}[font=\small, scale=0.86, every node/.style={transform shape},
+      uc/.style={draw, ellipse, align=center, font=\footnotesize, minimum height=0.72cm, minimum width=4.3cm, inner sep=0pt}]
+    \draw[thick] (2.45,0.25) rectangle (12.75,10.35);
+    \node[anchor=north west, font=\small\itshape] at (2.55,10.33) {BornoVerse};
+    \node[uc] (u1) at (5,9.2) {Sign up / sign in};
+    \node[uc] (u2) at (5,8.1) {Browse, search, follow};
+    \node[uc] (u3) at (5,7.0) {Listen to audiobook};
+    \node[uc] (u4) at (5,5.9) {Report / appeal};
+    \node[uc] (u5) at (5,4.8) {Publish to channel};
+    \node[uc] (u6) at (5,3.7) {Withdraw earnings};
+    \node[uc] (u7) at (5,2.0) {Subscribe to Premium};
+    \node[uc] (u8) at (5,0.9) {Upload PDF \& generate};
+    \node[uc] (a1) at (10.2,8.6) {Verify publishers};
+    \node[uc] (a2) at (10.2,7.5) {Moderate reports};
+    \node[uc] (a3) at (10.2,6.4) {Review appeals};
+    \node[uc] (a4) at (10.2,5.3) {Manage plans \& policy};
+    \node[uc] (a5) at (10.2,4.2) {Approve withdrawals};
+    \node[uc] (a6) at (10.2,3.1) {View finance \& audit};
+    \pic at (0.4,7.4) {actor}; \node at (0.4,6.75) {Listener}; \coordinate (L) at (0.75,7.6);
+    \pic at (0.4,2.9) {actor}; \node at (0.4,2.25) {Publisher}; \coordinate (P) at (0.75,3.1);
+    \pic at (14.9,6.0) {actor}; \node at (14.9,5.35) {Administrator}; \coordinate (A) at (14.55,6.2);
+    \node[box, minimum height=0.7cm, minimum width=2.1cm, font=\footnotesize] (ssl) at (14.9,2.0) {SSLCommerz};
+    \node[box, minimum height=0.7cm, minimum width=2.1cm, font=\footnotesize] (gem) at (14.9,0.9) {Gemini API};
+
+    \foreach \u in {u1,u2,u3,u4,u7} \draw (L) -- (\u.west);
+    \foreach \u in {u5,u6,u8} \draw (P) -- (\u.west);
+    \foreach \u in {a1,a2,a3,a4,a5,a6} \draw (A) -- (\u.east);
+    \draw (u7.east) -- (ssl.west);
+    \draw (u8.east) -- (gem.west);
+  \end{tikzpicture}
+  \caption{Use case diagram of BornoVerse}
+  \label{fig:usecase}
+\end{figure}
+
+There are total 36 database tables, mainly : accounts, content, generation, listening, billing and earnings, moderation, and system. Figure~\ref{fig:class} shows the core classes: a \texttt{User} can own at most one \texttt{Channel}; an \texttt{Audiobook} has \texttt{Chapter}s produced by a \texttt{GenerationJob};  complaints are \texttt{Report}s.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{tikzpicture}[scale=0.92, every node/.style={transform shape},
+      cls/.style={draw, rectangle split, rectangle split parts=2, text width=3.6cm, font=\footnotesize, inner sep=3pt, align=left},
+      mult/.style={font=\scriptsize, inner sep=1pt}]
+    \node[cls] (user) at (0,0) {\textbf{User}\nodepart{second}id: UUID\\email, username\\account\_type\\premium\_until\\suspended: bool};
+    \node[cls] (chan) at (5.2,0) {\textbf{Channel}\nodepart{second}id: UUID\\name: str\\owner\_id: UUID\\moderated: bool};
+    \node[cls] (book) at (10.4,0) {\textbf{Audiobook}\nodepart{second}title, author\\language: bn | en\\access\_tier\\visibility, status\\duration\_seconds};
+    \node[cls] (order) at (0,-4.3) {\textbf{Order}\nodepart{second}amount: BDT\\status, method\\idempotency key};
+    \node[cls] (job) at (5.2,-4.3) {\textbf{GenerationJob}\nodepart{second}status, priority\\attempts\\completed\_pages\\lease\_token, lease\_until};
+    \node[cls] (chap) at (10.4,-4.3) {\textbf{Chapter}\nodepart{second}chapter\_number\\title\\audio\_url\\duration\_seconds};
+    \node[cls] (plan) at (0,-8.2) {\textbf{Plan}\nodepart{second}name\\months: int\\price: BDT\\active: bool};
+    \node[cls] (rep) at (10.4,-8.2) {\textbf{Report}\nodepart{second}category, details\\status, violation\\appeal\_deadline};
+    \draw (user.east) -- node[mult, above, pos=0.12]{1} node[mult, above, pos=0.86]{0..1} node[lab, below]{owns} (chan.west);
+    \draw (chan.east) -- node[mult, above, pos=0.12]{0..1} node[mult, above, pos=0.88]{*} node[lab, below]{contains} (book.west);
+    \draw (user.north) -- ++(0,0.5) -| node[mult, pos=0.04, above]{1} node[mult, pos=0.93, right]{*} node[lab, pos=0.25, above]{creates} (book.north);
+    \draw (user.south) -- node[mult, right, pos=0.15]{1} node[mult, right, pos=0.85]{*} node[lab, left]{pays} (order.north);
+    \draw (order.south) -- node[mult, right, pos=0.15]{*} node[mult, right, pos=0.85]{1} node[lab, left]{for} (plan.north);
+    \draw (book.south) -- node[mult, right, pos=0.15]{1} node[mult, right, pos=0.85]{*} node[lab, left]{has} (chap.north);
+    \draw (book.south west) -- node[mult, above, pos=0.1]{1} node[mult, above, pos=0.9]{*} node[lab, below, sloped]{generated by} (job.north east);
+    \draw (job.east) -- node[mult, above, pos=0.12]{1} node[mult, above, pos=0.86]{*} node[lab, below]{produces} (chap.west);
+    \draw (book.south east) -- ++(0.5,-0.5) |- node[mult, pos=0.04, right]{1} node[mult, pos=0.93, above]{*} node[lab, pos=0.3, right]{receives} (rep.east);
+  \end{tikzpicture}
+  \caption{UML class diagram of the core domain model}
+  \label{fig:class}
+\end{figure}
+
+\section{ Framework / Flowchart}
+
+\subsection{System Architecture}
+Both clients talk to one \textbf{Platform API} over HTTPS with JSON and JWT tokens (Figure~\ref{fig:arch}). Slow conversion work runs in a separate \textbf{generation worker} that takes jobs from a queue stored in PostgreSQL and calls the \textbf{OCR and TTS service}. This service hides the generation service provider behind two endpoints, \texttt{/extract-page} and \texttt{/generate}; it uses one Gemini API for both, and can later be switched to an in-house model without changing the app. In production the API, the worker and the OCR/TTS service run as three processes in one Docker container on Render, with Neon PostgreSQL, Supabase Storage, and the admin portal on Vercel.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{tikzpicture}[font=\small, scale=0.92, every node/.style={transform shape}]
+    \node[box, minimum width=3.3cm, minimum height=1.2cm] (app) at (0,2.2) {\textbf{Android App}\\\footnotesize React Native / Expo};
+    \node[box, minimum width=3.3cm, minimum height=1.2cm] (adm) at (0,-0.2) {\textbf{Admin Portal}\\\footnotesize React + Vite};
+    \node[box, minimum width=3.3cm, minimum height=2.0cm, thick] (api) at (5.2,1.0) {\textbf{Platform API}\\\footnotesize FastAPI, REST, JWT\\\footnotesize business rules};
+    \node[box, minimum width=3.3cm, minimum height=1.2cm] (wrk) at (5.2,-2.4) {\textbf{Generation Worker}\\\footnotesize fair job queue};
+    \node[box, text width=3.9cm] (db) at (10.6,3.1) {PostgreSQL database};
+    \node[box, text width=3.9cm] (st) at (10.6,1.6) {Media storage\\\footnotesize PDFs, audio, covers};
+    \node[box, text width=3.9cm] (ext) at (10.6,0.0) {\footnotesize SSLCommerz, Google sign-in,\\\footnotesize Expo Push, E-mail};
+    \node[box, text width=3.9cm] (tts) at (10.6,-2.4) {\textbf{OCR \& TTS Service}\\\footnotesize FastAPI};
+    \node[box, text width=3.9cm] (gem) at (10.6,-4.2) {Google Gemini API};
+    \draw[<->] (app.east) -- node[lab, above, sloped]{HTTPS / JSON} (api.155);
+    \draw[<->] (adm.east) -- node[lab, below, sloped]{HTTPS / JSON} (api.205);
+    \draw[<->] (api.20) -- (db.west);
+    \draw[<->] (api.east) -- (st.west);
+    \draw[<->] (api.340) -- (ext.west);
+    \draw[<->] (api.south) -- node[lab, right]{jobs (DB queue)} (wrk.north);
+    \draw[<->] (wrk.east) -- node[lab, above]{page / text} (tts.west);
+    \draw[<->] (tts.south) -- node[lab, right]{OCR, speech} (gem.north);
+  \end{tikzpicture}
+  \caption{Overall system architecture of BornoVerse}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Generation Pipeline}
+The pipeline starts with a single page at a time and rendered to a PNG image (2$\times$ scale), so scanned PDFs and PDFs in legacy non-Unicode Bangla fonts are handled the same way. Gemini transcribes the image word by word, keeps Bangla conjuncts and the \emph{dari}, drops headers and page numbers, and marks real chapter titles with \texttt{\#\#}. From begining to the first marker the text is considered as a chapter and each marker starts a new chapter.
+Each chapter is narrated by the same Gemini API, and the audio in WAV format is appended to its chapter.At the same time that records progress, so finished pages can be played immediately. Page $n+1$ is read (OCR) while page $n$ is narrated(TTS). Figure~\ref{fig:sequence} shows the messages between the components: the API only stores the job, and the worker picks it from the database, saves every page back to database and finally sends the push notification.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, yscale=0.6, xscale=0.98]
+    \def\P{0} \def\A{2.6} \def\D{5.2} \def\W{7.8} \def\T{10.4} \def\G{13.0}
+    \foreach \x/\n in {\P/Mobile app, \A/Platform API, \D/DB + Storage, \W/Worker, \T/OCR \& TTS, \G/Gemini API} {
+      \node[box, minimum width=2.35cm, minimum height=0.8cm, font=\footnotesize\bfseries] at (\x,0) {\n};
+      \draw[dashed, gray] (\x,-0.7) -- (\x,-19.4);
+    }
+    \newcommand{\msg}[4]{\draw[->] (#1,#3) -- node[above, font=\scriptsize]{#4} (#2,#3);}
+    \newcommand{\rep}[4]{\draw[->, dashed] (#1,#3) -- node[above, font=\scriptsize\itshape]{#4} (#2,#3);}
+    \msg{\P}{\A}{-1.6}{upload PDF, generate}
+    \msg{\A}{\D}{-2.7}{insert job (PENDING)}
+    \msg{\W}{\D}{-3.8}{claim job, read PDF}
+    \draw (4.55,-4.6) rectangle (13.75,-16.4);
+    \draw (4.55,-4.6) -- (5.85,-4.6) -- (5.85,-5.2) -- (5.65,-5.45) -- (4.55,-5.45);
+    \node[font=\scriptsize\bfseries] at (5.1,-5.0) {loop};
+    \node[font=\scriptsize\itshape, anchor=west] at (5.95,-5.0) {[each page]};
+    \msg{\W}{\T}{-6.3}{extract page}
+    \msg{\T}{\G}{-7.4}{page image + prompt}
+    \rep{\G}{\T}{-8.5}{text with \#\# headings}
+    \rep{\T}{\W}{-9.6}{page text}
+    \msg{\W}{\T}{-10.7}{narrate a part}
+    \msg{\T}{\G}{-11.8}{text to speech}
+    \rep{\G}{\T}{-12.9}{audio}
+    \rep{\T}{\W}{-14.0}{WAV}
+    \msg{\W}{\D}{-15.4}{save chapter audio}
+    \msg{\W}{\D}{-17.4}{mark COMPLETED}
+    \rep{\W}{\P}{-18.8}{push: ``audiobook ready''}
+  \end{tikzpicture}
+  \caption{Sequence diagram of audiobook generation}
+  \label{fig:sequence}
+\end{figure}
+
+\subsection{Fair Scheduling and Failure Handling}
+There is one worker, so jobs queue up and the scheduler decides the order. Each account runs one job at a time, and an account cannot take two turns in a row while others wait. Among the remaining jobs, the one with the highest score runs next. Here is the scoring formula:
+\begin{equation}
+  s_j = p_j + \left\lfloor \frac{t - c_j}{a} \right\rfloor
+  \label{eq:priority}
+\end{equation}
+where $p_j \in \{0, 1, 2\}$ is the base priority of a free, Premium or publisher account respectively, $c_j$ the job's creation time, $t$ the current time and $a$ the aging interval (300~s). Table~\ref{tab:sched} gives an example: the job B has waited longest, so it runs before the publisher's job though it is a free job and has a low priority. The chosen job gets a 15-minute lease that is renewed while it runs; every write checks its \emph{fencing token}~\cite{kleppmann}, so a crashed worker cannot overwrite newer progress. Figure~\ref{fig:activity} shows what happens when a step fails: the job is retried after 60~s and then 120~s ($30 \cdot 2^{k}$~s), and if it again fails after three attempts notifies the user. When the daily generation quota is used up, the job pauses in that state and resumes after the reset without counting this as a failure.
+
+\begin{table}[tbp]
+  \centering
+  \caption{Example of the aged-priority order (base: free 0, Premium 1, publisher 2)}
+  \label{tab:sched}
+  \small
+  \begin{tabular}{l l r r}
+    \toprule
+    \textbf{Job} & \textbf{Tier} & \textbf{Waited} & \textbf{Score} \\
+    \midrule
+    A & Publisher & 0 min & 2 \\
+    \textbf{B (runs next)} & \textbf{Free} & \textbf{15 min} & \textbf{3} \\
+    C & Premium & 5 min & 2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+  \centering
+  \scalebox{1.15}{%
+  \begin{tikzpicture}[font=\footnotesize, yscale=0.78,
+      act/.style={draw, rounded corners=6pt, align=center, text width=5.0cm, minimum height=0.7cm, inner sep=2pt},
+      ddec/.style={draw, diamond, aspect=2.6, align=center, inner sep=0pt, font=\footnotesize}]
+    \node[draw, circle, fill=black, minimum size=0.35cm, inner sep=0] (st) at (0,0) {};
+    \node[act] (a1) at (0,-1.1) {Upload PDF and tap Generate};
+    \node[ddec] (d1) at (0,-2.6) {Quota left?};
+    \node[act] (a2) at (0,-4.1) {Create job (PENDING, priority by tier)};
+    \node[act] (a3) at (0,-5.4) {Scheduler claims job, grants lease};
+    \node[act] (a4) at (0,-6.7) {Render next page to an image};
+    \node[act] (a5) at (0,-8.0) {Gemini OCR: text and headings};
+    \node[act] (a6) at (0,-9.3) {Split text into chapter parts};
+    \node[act] (a7) at (0,-10.6) {Gemini TTS: narrate each part};
+    \node[act] (a8) at (0,-11.9) {Append audio, save progress};
+    \node[ddec] (d2) at (0,-13.4) {More pages?};
+    \node[act] (a9) at (0,-14.9) {Mark COMPLETED; notify publisher};
+    \node[draw, circle, minimum size=0.4cm, inner sep=0, thick] (en) at (0,-16.1) {};
+    \node[draw, circle, fill=black, minimum size=0.22cm, inner sep=0] at (0,-16.1) {};
+    \node[act, text width=3.4cm] (no1) at (6.2,-2.6) {Show quota limit; stop};
+    \node[ddec] (e1) at (6.2,-9.3) {Attempts\\$<$ 3?};
+    \node[act, text width=3.4cm] (e2) at (6.2,-6.7) {Re-queue after\\$30\cdot 2^{k}$ s (60 s, 120 s)};
+    \node[act, text width=3.4cm] (e3) at (6.2,-11.9) {Mark FAILED;\\notify publisher};
+    \node[act, text width=3.4cm, dashed] (q) at (6.2,-14.4) {Daily voice quota used:\\pause until reset};
+    \draw[->] (st) -- (a1); \draw[->] (a1) -- (d1);
+    \draw[->] (d1) -- node[right]{yes} (a2);
+    \draw[->] (d1) -- node[above]{no} (no1);
+    \foreach \a/\b in {a2/a3,a3/a4,a4/a5,a5/a6,a6/a7,a7/a8,a8/d2} \draw[->] (\a) -- (\b);
+    \draw[->] (d2) -- node[right]{no} (a9);
+    \draw[->] (a9) -- (en);
+    \draw[->] (d2.west) -- (-3.1,-13.4) |- node[pos=0.25, left]{yes} (a4.west);
+    \draw[->, dashed] (a5.east) -- node[above, font=\scriptsize]{error} (e1.north west);
+    \draw[->, dashed] (a7.east) -- node[below, font=\scriptsize]{error} (e1.south west);
+    \draw[->, dashed] (a7.south east) -- node[left, font=\scriptsize, pos=0.6]{429} (q.north west);
+    \draw[->] (e1) -- node[right]{yes} (e2);
+    \draw[->] (e1) -- node[right]{no} (e3);
+    \draw[->] (e2.north) |- (a3.east);
+    \draw[->] (q.east) -- (8.6,-14.4) |- node[pos=0.25, right, font=\scriptsize]{after reset} (a3.north east);
+  \end{tikzpicture}}
+  \caption{Activity diagram of generation with failure handling}
+  \label{fig:activity}
+\end{figure}
+
+\subsection{Payments and Earnings}
+
+A listener buys a Premium plan through SSLCommerz (BDT 150 per month, 600 per six months or 1,100 per year). The server never sees wallet or card details: after the gateway redirects and sends its notification, the server validates the transaction directly with SSLCommerz and settles each order only once (Figure~\ref{fig:payment-seq}). To pay publishers fairly, each plan's income, less any refund, is spread evenly over the calendar months it covers, starting with the month it is paid; a yearly plan therefore adds about BDT 91.67 to each of its 12 months instead of all BDT 1,100 to one month. For every finished month $m$ (Asia/Dhaka time) the publisher pool $P_m = \rho R_m$ ($\rho = 70\%$ of the month's revenue $R_m$) is split by eligible listens, that is, Premium plays of at least 60~seconds, counted once per listener, book and month:
+\begin{equation}
+  E_{i,m} = P_m \cdot \frac{L_{i,m}}{\sum_{j} L_{j,m}}
+  \label{eq:earning}
+\end{equation}
+Figure~\ref{fig:money} works through an example. Each month is closed once and its earnings are credited to the publishers' ledgers, which are withdrawn after administrator approval. Shares are computed in paisa so that they add up exactly to the pool, and a month without eligible listens keeps its pool as an unallocated liability. The one-time publisher fee of BDT 500 goes to the platform only.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, yscale=0.92]
+    \def\U{0} \def\A{5.2} \def\S{10.4}
+    \foreach \x/\n in {\U/User's app, \A/Platform API, \S/SSLCommerz} {
+      \node[box, minimum width=3.3cm, minimum height=0.85cm, font=\small\bfseries] at (\x,0) {\n};
+      \draw[dashed, gray] (\x,-0.5) -- (\x,-8.2);
+    }
+    \draw[->] (\U,-1.2) -- node[above, font=\footnotesize]{1. create order (plan)} (\A,-1.2);
+    \draw[->, dashed] (\A,-2.1) -- node[above, font=\footnotesize\itshape]{2. checkout link} (\U,-2.1);
+    \draw[->] (\U,-3.0) -- node[above, font=\footnotesize]{3. pay with bKash / Nagad / card} (\S,-3.0);
+    \draw[->, dashed] (\S,-3.9) -- node[above, font=\footnotesize\itshape]{4. redirect + IPN (val\_id)} (\A,-3.9);
+    \draw[->] (\A,-4.8) -- node[above, font=\footnotesize]{5. validate val\_id} (\S,-4.8);
+    \draw[->, dashed] (\S,-5.7) -- node[above, font=\footnotesize\itshape]{6. VALID, amount} (\A,-5.7);
+    \draw[->] (\A,-6.2) -- ++(0.7,0) -- ++(0,-0.8) -- (\A,-7.0);
+    \node[anchor=west, align=left, font=\footnotesize] at (6.0,-6.6) {7. settle order once:\\premium\_until + 1 month};
+    \draw[->, dashed] (\A,-7.8) -- node[above, font=\footnotesize\itshape]{8. ``Premium is active''} (\U,-7.8);
+  \end{tikzpicture}
+  \caption{Payment sequence diagram}
+  \label{fig:payment-seq}
+\end{figure}
+
+\begin{figure}[tbp]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, m/.style={draw, rectangle, align=center, inner sep=4pt, minimum height=1.0cm}]
+    \node[m, text width=2.7cm] (pay) at (0,0) {\textbf{Listener pays}\\BDT 1,100 / year};
+    \node[m, text width=2.5cm] (ssl) at (3.9,0) {\textbf{SSLCommerz}\\payment validated};
+    \node[m, text width=3.6cm] (day) at (8.1,0) {\textbf{Spread over 12 months}\\$1{,}100 \div 12 \approx$ BDT 91.67\\per month};
+    \node[m, text width=3.4cm, thick] (pool) at (6.0,-2.4) {\textbf{70\% publisher pool}\\BDT 64.17 / month};
+    \node[m, text width=3.0cm] (plat) at (10.2,-2.4) {\textbf{30\% platform}\\BDT 27.50 / month};
+    \node[m, text width=3.8cm] (split) at (1.6,-2.4) {\textbf{Split by eligible listens}\\Publisher X: 6 of 10 listens};
+    \node[m, text width=3.4cm, thick] (rafi) at (1.6,-4.8) {\textbf{Publisher X earns}\\$64.17 \times 6/10$ = BDT 38.50};
+    \node[m, text width=2.6cm] (led) at (5.6,-4.8) {\textbf{Ledger}\\credited monthly};
+    \node[m, text width=2.7cm] (wd) at (9.3,-4.8) {\textbf{Withdrawal}\\admin approves};
+    \draw[->] (pay) -- (ssl); \draw[->] (ssl) -- (day);
+    \draw[->] (day.south) -- ++(0,-0.4) -| (pool.north);
+    \draw[->] (day.south) -- ++(0,-0.4) -| (plat.north);
+    \draw[->] (pool) -- (split); \draw[->] (split) -- (rafi);
+    \draw[->] (rafi) -- (led); \draw[->] (led) -- (wd);
+  \end{tikzpicture}
+  \caption{Money flow for one yearly subscriber in one month}
+  \label{fig:money}
+\end{figure}
+
+\subsection{Moderation, Security and Design}
+Any user is able to report a book in total eight categories. An administrator reviews the report , may restrict the book and give a strike; two strikes ban publishing for 7 days, three strikes ban publishing for 30 days, and four strikes suspend the account. Every decision can be appealed and is stored to the audit history. Passwords are hashed with bcrypt for security, sessions use JWT, and audio is served only through signed links that expire after 15 minutes.
+
+\section{Conclusion}
+The design combines a service oriented architecture, a page-by-page generation pipeline, a  fair and fault tolerant job queue, and a listen time based revenue model. Chapter~IV shows how it was implemented and its output.

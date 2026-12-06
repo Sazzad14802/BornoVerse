@@ -1,0 +1,75 @@
+% ============================================================
+%  CHAPTER I: INTRODUCTION
+% ============================================================
+\chapter{Introduction}
+
+\section{Introduction}
+Audiobooks let people read with their ears: on bus, at work, or when their eyes are tired. Bangla has more than 270 million speakers~\cite{ethnologue}, yet very few Bangla books exist in audio form, because a studio must narrate every title. Modern AI can now read complex scripts from page images and speak with natural voices~\cite{tacotron2, vits, gemini}. \textbf{BornoVerse} uses this to build an audiobook streaming platform that can also turn any Bangla PDF as well as English, even a scanned book, into a chapter-wise audiobook. Verified publishers share audiobooks in their channels and earn when people listen, and administrators keep the platform safe through a web portal.
+
+\section{Background / Problem Statement}
+Many Bangla readers, such as students who commute daily, older people with weak eyesight and people with print disabilities, would prefer to listen to books rather than read them, and many valuable Bangla books are available only as scanned PDFs. These readers face four problems. (1) The number of available Bangla audiobooks~\cite{kabbik} is very limited. (2) As, a scanned PDF is only contains images , screen readers can not find any text to read~\cite{talkback}, and Bangla OCR is hard because there are conjunct letters~\cite{banglaocr}. (3) Existing generic Bangla text-to-speech sounds mechanical and often reads page numbers but cannot identify chapters~\cite{banglatts}. (4) There is no simple way to publish audiobook and earn from it for bangla writers . So our proposal is  \emph{to build an online platform that turns any Bangla PDF into a natural, chapter wise audiobook and lets creators publish and earn from it safely.}
+
+\section{Objectives}
+\begin{enumerate}
+  \item Convertion of text-based and scanned Bangla PDFs into chapter-wise audiobooks using OCR and TTS.
+  \item Development of an Android app for user to listen, discover, convert and publish.
+  \item Building a fair, fault-tolerant generation system that let user play finished pages early.
+  \item Implemention of Premium subscriptions and a listen-based revenue share for all publisher.
+  \item Development of an admin web portal for verification, moderation, report handling, policy and finance.
+  \item Deployment of the system on the cloud and verification with tests and measurements.
+\end{enumerate}
+
+\section{Scope}
+\begin{enumerate}
+\item A React Native based Android app covering sign-up, upload, generation, publishing, discovery, playback, payments, and channel moderation.
+\item A React with vite based webapp for admin wing convering report handling, moderation and control.
+\item Backend in FastAPI and database in PostgreSQL.
+\item Integrates Google Gemini API (OCR \& TTS), SSLCommerz (payments), and Supabase (Google auth \& storage).
+\item Containerized with Docker and hosted on Render, Neon, and Vercel.
+\end{enumerate}
+
+\section{Unfamiliarity of the Problem / Topic / Solution}
+The idea was not taken from an existing product: existing services provide studio-narrated books or read text that is already digital, but no one converts scanned Bangla books into structured audiobooks with community publishing and a revenue share (Chapter~II). Our team implemented several new features, using a multimodal model for Bangla OCR and chapter detection, audio playback while books were still being generated. We also built a fair job queue with leases and integrated a Bangladeshi payment gateway.
+
+\section{Project Planning and Work Distribution}
+The project followed an iterative, incremental process~\cite{sommerville} over twelve weeks, starting on 9 September 2026, with progress reviewed in weekly meetings (Figure~\ref{fig:gantt}). It was done by two students, \AuthorA\ and \AuthorB.
+
+\AuthorA\ (\RollA) built most of the Android application: the navigation, the authentication flow and login screens, the listener screens, and the connection of every screen to the API. He added in-app and push notifications, Google sign-in through Supabase, and the SSLCommerz payment screens with payment history and details. He implemented the audio player's media-session controls, offline storage and the appeals screen, and on the backend he added the monthly publisher earnings (with each plan spread over the months it covers), payouts, publisher analytics and the automatic closing of finished months. He also prepared the cloud deployment on Render with Supabase Storage, configured the EAS build of the Android APK, created the BornoVerse branding, and wrote the public privacy-policy page for the Play Store.
+
+\AuthorB\ (\RollB) set up the project and its Expo workflow and built the first version of the Platform API backend. He implemented the OCR and TTS service with Gemini, kept it working as the Gemini SDK changed, and added the EasyOCR fallback. He introduced the publisher role, the audio player interface and the Docker files, and built channel discovery (Explore, search and following in the library). He extended billing, the administration portal, the payment flow and the generation process, and added e-mail delivery and the account-deletion page.
+
+Both students designed the system and the database together, reviewed each other's work, tested the complete flow on the deployed system.
+
+\begin{figure}[tbp]
+  \centering
+  \begin{ganttchart}[
+      hgrid, vgrid, x unit=0.72cm, y unit chart=0.5cm, title height=1,
+      bar height=0.55, bar/.append style={fill=gray!45}, bar label font=\small,
+      milestone label font=\small\bfseries]{1}{12}
+    \gantttitle{Week}{12} \\
+    \gantttitlelist{1,...,12}{1} \\
+    \ganttbar{Problem discussion and concept}{1}{2} \\
+    \ganttbar{Analysis and feasibility study}{3}{3} \\
+    \ganttbar{Setup (GitHub) and prototypes}{4}{4} \\
+    \ganttbar{Design: database, UI/UX, UML}{4}{6} \\
+    \ganttbar{Authentication and app screens}{5}{6} \\
+    \ganttbar{Admin portal and Gemini OCR/TTS}{6}{6} \\
+    \ganttbar{Google sign-in and SSLCommerz}{7}{8} \\
+    \ganttbar{Docker and deployment}{7}{8} \\
+    \ganttbar{Moderation, OTP, recommendation}{9}{9} \\
+    \ganttbar{Chapters, analytics, audio merging}{10}{10} \\
+    \ganttbar{Research on TTS/OCR models}{9}{11} \\
+    \ganttbar{Testing}{9}{11} \\
+    \ganttbar{Presentation slides}{11}{11} \\
+    \ganttbar{Project report}{12}{12} \\
+    \ganttmilestone{Final submission}{12}
+  \end{ganttchart}
+  \caption{Gantt chart of the project work plan (Week 1 began on 9 September 2026)}
+  \label{fig:gantt}
+\end{figure}
+
+\section{Applications of the Work}
+BornoVerse serves people with visual impairment or print disabilities, students who want to listen to their notes, writers and small publishers who want low-cost audio editions, and libraries that want to preserve classic Bangla literature in audio form.
+
+\section{Organization of the Project}
+Chapter~II reviews related work. Chapter~III presents the design. Chapter~IV describes the implementation and results. Chapter~V discusses societal, ethical, legal and environmental issues, Chapter~VI the complex engineering aspects, and Chapter~VII concludes the report.
