@@ -11,6 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { AppHeader } from '../../components/AppHeader';
 import { AppButton } from '../../components/AppButton';
+import { OfflineBanner } from '../../components/OfflineBanner';
+import { StateView } from '../../components/StateView';
 import { TagBadge } from '../../components/TagBadge';
 import { ListRow } from '../../components/ListRow';
 import { ChipGroup } from '../../components/Chip';
@@ -24,6 +26,7 @@ import { errorMessage } from '../../api/client';
 import { offline } from '../../storage/offline';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useNetwork } from '../../contexts/NetworkContext';
 import { useNotifications } from '../../contexts/NotificationsContext';
 import { usePlayer } from '../../contexts/PlayerContext';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
@@ -33,9 +36,10 @@ import { formatDate } from '../../utils/format';
 import { Colors, FontSizes, Radius, Spacing } from '../../theme';
 
 export function ProfileScreen() {
-  const { navigation } = useAppNavigation();
+  const { navigation, goToTab } = useAppNavigation();
   const { user, refreshUser, logout, setUser } = useAuth();
   const { t, tx, language, setLanguage, isEnglish } = useLanguage();
+  const { isOffline } = useNetwork();
   const { permission, requestPermission, unreadCount } = useNotifications();
   const { stop } = usePlayer();
 
@@ -48,7 +52,10 @@ export function ProfileScreen() {
   const isPublisher = isActivePublisher(user);
   const premium = isPremium(user);
   // On the highest plan there is nothing to upgrade to.
-  const plan = useResource(() => (premium ? subscriptionApi.current().catch(() => null) : Promise.resolve(null)), [premium, user?.premium_until]);
+  const plan = useResource(
+    () => (premium && !isOffline ? subscriptionApi.current().catch(() => null) : Promise.resolve(null)),
+    [premium, user?.premium_until, isOffline],
+  );
   const displayName = user.full_name || user.username;
 
   const publisherStatus: Record<string, string> = {
@@ -120,6 +127,25 @@ export function ProfileScreen() {
         },
       },
     ]);
+
+  if (isOffline) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <AppHeader
+          title={t('profileTitle')}
+          subtitle={isPublisher ? tx('যাচাইকৃত প্রকাশক', 'Verified publisher') : tx('সদস্য', 'Member')}
+        />
+        <OfflineBanner onRecovered={refreshUser} />
+        <StateView
+          kind="empty"
+          title={tx('আপনি অফলাইনে আছেন', 'You are offline')}
+          message={tx('অ্যাকাউন্ট ও সেটিংস দেখতে ইন্টারনেট সংযোগ প্রয়োজন।', 'Connect to the internet to manage your account and settings.')}
+          actionLabel={tx('ডাউনলোডে যান', 'Go to Downloads')}
+          onAction={() => goToTab('LibraryTab')}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>

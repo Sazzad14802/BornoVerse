@@ -15,6 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppHeader } from '../../components/AppHeader';
 import { AppButton } from '../../components/AppButton';
 import { BookCover } from '../../components/BookCover';
+import { OfflineBanner } from '../../components/OfflineBanner';
+import { StateView } from '../../components/StateView';
 import { ChoiceCards, Field, FormCard, SelectField } from '../../components/Form';
 import { audiobooksApi } from '../../api/audiobooks';
 import { generationApi } from '../../api/generation';
@@ -22,6 +24,7 @@ import { errorMessage } from '../../api/client';
 import { PickedFile } from '../../api/upload';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNetwork } from '../../contexts/NetworkContext';
 import { useResource } from '../../hooks/useResource';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { GENRES } from '../../constants/genres';
@@ -29,10 +32,14 @@ import { pickCoverImage } from '../../utils/pickers';
 import { Colors, FontSizes, Radius, Spacing } from '../../theme';
 
 export function CreateAudiobookScreen() {
-  const { navigation } = useAppNavigation();
+  const { navigation, goToTab } = useAppNavigation();
   const { t, tx, isEnglish } = useLanguage();
   const { user } = useAuth();
-  const setup = useResource(async () => ({ quota: await generationApi.quota() }), [user?.id]);
+  const { isOffline } = useNetwork();
+  const setup = useResource(
+    async () => (isOffline ? { quota: null } : { quota: await generationApi.quota() }),
+    [user?.id, isOffline],
+  );
 
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
@@ -94,6 +101,22 @@ export function CreateAudiobookScreen() {
       setSubmitting(false);
     }
   };
+
+  if (isOffline) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <AppHeader title={t('createTitle')} subtitle={tx('ধাপ ১/৩ · তথ্য', 'Step 1 of 3 · Details')} />
+        <OfflineBanner onRecovered={setup.reload} />
+        <StateView
+          kind="empty"
+          title={tx('আপনি অফলাইনে আছেন', 'You are offline')}
+          message={tx('নতুন অডিওবুক তৈরি করতে ইন্টারনেট সংযোগ প্রয়োজন।', 'Connect to the internet to upload a PDF and generate a new audiobook.')}
+          actionLabel={tx('ডাউনলোডে যান', 'Go to Downloads')}
+          onAction={() => goToTab('LibraryTab')}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>

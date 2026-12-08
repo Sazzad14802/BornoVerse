@@ -48,6 +48,36 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   unauthorizedHandler = handler;
 }
 
+let networkStatusListener: ((offline: boolean) => void) | null = null;
+
+/** Registered by NetworkContext so the UI switches smoothly into/out of offline mode. */
+export function setNetworkStatusListener(listener: ((offline: boolean) => void) | null) {
+  networkStatusListener = listener;
+}
+
+/** Fast reachability ping against /health; updates the global offline status. */
+export async function checkServerReachable(timeoutMs = 3000): Promise<boolean> {
+  const active = getActiveApiBaseUrl();
+  const candidates = [active, ...getApiBaseUrlCandidates().filter((c) => c !== active)];
+  for (const baseUrl of candidates) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(`${baseUrl}/health`, { method: 'GET', signal: controller.signal });
+      clearTimeout(timer);
+      if (response.status > 0) {
+        if (baseUrl !== active) setActiveApiBaseUrl(baseUrl);
+        networkStatusListener?.(false);
+        return true;
+      }
+    } catch {
+      clearTimeout(timer);
+    }
+  }
+  networkStatusListener?.(true);
+  return false;
+}
+
 let clientLanguage: 'bn' | 'en' = 'bn';
 
 /** Set by LanguageContext so client-side messages use the app language. */
@@ -186,12 +216,14 @@ async function execute<T>(
     }
 
     if (baseUrl !== active) setActiveApiBaseUrl(baseUrl);
+    networkStatusListener?.(false);
     if (result.status >= 200 && result.status < 300) return result.body as T;
 
     if (result.status === 401 && authenticated) unauthorizedHandler?.();
     throw new ApiError(result.status, parseDetail(result.body, result.status));
   }
 
+  networkStatusListener?.(true);
   throw new ApiError(0, NETWORK_FAILURE[clientLanguage]);
 }
 

@@ -7,22 +7,25 @@
  * All content comes from the Platform API.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { AppAlert } from '../../components/AppAlert';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
 import { AudiobookCard } from '../../components/AudiobookCard';
 import { CoverTile } from '../../components/CoverTile';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { SectionHeader } from '../../components/SectionHeader';
 import { StateView } from '../../components/StateView';
 import { audiobooksApi } from '../../api/audiobooks';
 import { playbackApi } from '../../api/playback';
 import { socialApi } from '../../api/social';
-import { errorMessage } from '../../api/client';
+import { ApiError, errorMessage } from '../../api/client';
+import { offline } from '../../storage/offline';
 import { usePlayer } from '../../contexts/PlayerContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useNetwork } from '../../contexts/NetworkContext';
 import { useNotifications } from '../../contexts/NotificationsContext';
 import { useResource } from '../../hooks/useResource';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
@@ -39,34 +42,57 @@ const GREETING_KEYS = {
 
 export function HomeScreen() {
   const { navigation } = useAppNavigation();
-  const { loadAudiobook } = usePlayer();
+  const { loadAudiobook, loadOffline } = usePlayer();
   const { user } = useAuth();
   const { t, tx } = useLanguage();
+  const { isOffline, checkConnection } = useNetwork();
   const { unreadCount, refreshUnread } = useNotifications();
   const isMember = user?.account_type === 'user';
 
   const home = useResource(async () => {
-    if (!isMember) return { recommended: [], basis: 'new' as const, recent: [], feed: [] };
-    const [recommended, recent, feed] = await Promise.all([
-      // Fall back to the newest releases if recommendations are unavailable.
-      socialApi
-        .recommendations(15)
-        .catch(async () => ({ basis: 'new' as const, items: (await audiobooksApi.list({ size: 15 })).items })),
-      playbackApi.recent().catch(() => []),
-      socialApi.feed(1, 10).catch(() => []),
-    ]);
-    return { recommended: recommended.items, basis: recommended.basis, recent, feed };
-  }, [user?.id]);
+    const downloads = user ? await offline.list(user.id).catch(() => []) : [];
+    if (!isMember) return { offline: isOffline, downloads, recommended: [], basis: 'new' as const, recent: [], feed: [] };
+    if (isOffline) return { offline: true, downloads, recommended: [], basis: 'new' as const, recent: [], feed: [] };
+    try {
+      const [recommended, recent, feed] = await Promise.all([
+        // Fall back to the newest releases if recommendations are unavailable.
+        socialApi
+          .recommendations(15)
+          .catch(async () => ({ basis: 'new' as const, items: (await audiobooksApi.list({ size: 15 })).items })),
+        playbackApi.recent().catch(() => []),
+        socialApi.feed(1, 10).catch(() => []),
+      ]);
+      return { offline: false, downloads, recommended: recommended.items, basis: recommended.basis, recent, feed };
+    } catch (error) {
+      if (error instanceof ApiError && error.isNetworkError) {
+        return { offline: true, downloads, recommended: [], basis: 'new' as const, recent: [], feed: [] };
+      }
+      throw error;
+    }
+  }, [user?.id, isOffline]);
 
   const onRefresh = useCallback(async () => {
+    if (isOffline) {
+      await checkConnection();
+    }
     await Promise.all([home.refresh(), refreshUnread()]);
-  }, [home, refreshUnread]);
+  }, [home, refreshUnread, isOffline, checkConnection]);
 
   const openBook = (book: Audiobook) => navigation.navigate('Player', { audiobookId: book.id });
 
   const playBook = async (book: Audiobook) => {
     try {
       await loadAudiobook(book);
+      navigation.navigate('Player', { audiobookId: book.id });
+    } catch (error) {
+      AppAlert.alert(tx('চালানো যায়নি', 'Could not play'), errorMessage(error));
+    }
+  };
+
+  const playOfflineBook = async (book: Audiobook) => {
+    if (!user) return;
+    try {
+      await loadOffline(book, await offline.open(book.id, user.id, { skipOnlineCheck: true }));
       navigation.navigate('Player', { audiobookId: book.id });
     } catch (error) {
       AppAlert.alert(tx('চালানো যায়নি', 'Could not play'), errorMessage(error));
@@ -109,8 +135,35 @@ export function HomeScreen() {
           <RefreshControl refreshing={home.isRefreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
         }
       >
+        {isOffline || data?.offline ? <OfflineBanner onRecovered={home.reload} /> : null}
         {home.isLoading ? (
           <StateView kind="loading" />
+        ) : isOffline || data?.offline ? (
+          <View style={[styles.section, styles.padded]}>
+            <SectionHeader title={tx('ডাউনলোড', 'Downloads')} />
+            {data?.downloads.length ? (
+              data.downloads.map((book) => (
+                <AudiobookCard
+                  key={book.id}
+                  audiobook={book}
+                  meta={tx('অফলাইনে উপলব্ধ', 'Available offline')}
+                  onPress={() => playOfflineBook(book)}
+                  onPlayPress={() => playOfflineBook(book)}
+                />
+              ))
+            ) : (
+              <StateView
+                kind="empty"
+                title={tx('কোনো ডাউনলোড নেই', 'No downloaded audiobooks')}
+                message={tx(
+                  'ইন্টারনেট সংযোগ নেই। ডাউনলোড করা অডিওবুকগুলো এখানে দেখা যাবে।',
+                  'You are offline. Audiobooks you download for offline listening will appear here.',
+                )}
+                actionLabel={tx('আবার চেষ্টা করুন', 'Retry')}
+                onAction={onRefresh}
+              />
+            )}
+          </View>
         ) : home.error && !data ? (
           <StateView
             kind="error"

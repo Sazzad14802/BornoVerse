@@ -44,9 +44,23 @@ export const offline = {
       const { audio_url: _signedUrl, ...metadata } = chapter;
       chapters.push(metadata);
     }
+    let localCover: string | null = null;
+    const coverUrl = resolveMediaUrl(book.cover_image_url);
+    if (coverUrl && coverUrl.startsWith("http")) {
+      try {
+        const coverResp = await fetch(coverUrl);
+        if (coverResp.ok) {
+          const coverFile = new File(folder, `${user}-${book.id}.cover`);
+          coverFile.create({ overwrite: true });
+          coverFile.write(new Uint8Array(await coverResp.arrayBuffer()));
+          localCover = coverFile.uri;
+        }
+      } catch {}
+    }
+    const storedBook: Audiobook = localCover ? { ...book, cover_image_url: localCover } : book;
     const manifest = new File(folder, `${user}-${book.id}.json`);
     manifest.create({ overwrite: true });
-    manifest.write(JSON.stringify({ book, chapters }));
+    manifest.write(JSON.stringify({ book: storedBook, chapters }));
     await SecureStore.setItemAsync(
       keyName(book.id, user),
       JSON.stringify({
@@ -75,7 +89,18 @@ export const offline = {
     }
     return result;
   },
-  async open(id: string, user: string): Promise<PlayerChapter[]> {
+  async get(id: string, user: string): Promise<Audiobook | null> {
+    const stored = await SecureStore.getItemAsync(keyName(id, user));
+    if (!stored) return null;
+    const lease = JSON.parse(stored);
+    if (Date.now() > lease.expires || Date.now() < lease.lastSeen - 60000) {
+      await this.remove(id, user);
+      return null;
+    }
+    const file = new File(getFolder(), `${user}-${id}.json`);
+    return file.exists ? (JSON.parse(await file.text()).book as Audiobook) : null;
+  },
+  async open(id: string, user: string, options?: { skipOnlineCheck?: boolean }): Promise<PlayerChapter[]> {
     const stored = await SecureStore.getItemAsync(keyName(id, user));
     if (!stored) throw new Error("Download unavailable.");
     const lease = JSON.parse(stored);
@@ -83,13 +108,18 @@ export const offline = {
       await this.remove(id, user);
       throw new Error("Offline license expired. Connect and download again.");
     }
-    // Check revocation whenever the server is reachable; only network failures permit offline fallback.
-    try {
-      await playbackApi.offlineLicense(id);
-    } catch (e) {
-      if (e instanceof ApiError && e.status !== 0) {
-        await this.remove(id, user);
-        throw e;
+    // Check revocation when online (fast 3s cap); skip immediately when already offline.
+    if (!options?.skipOnlineCheck) {
+      try {
+        await Promise.race([
+          playbackApi.offlineLicense(id),
+          new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+        ]);
+      } catch (e) {
+        if (e instanceof ApiError && e.status !== 0) {
+          await this.remove(id, user);
+          throw e;
+        }
       }
     }
     lease.lastSeen = Date.now();
