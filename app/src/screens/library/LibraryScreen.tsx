@@ -4,13 +4,14 @@
  * downloads, and audiobooks they created.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppAlert } from '../../components/AppAlert';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/AppHeader';
 import { AudiobookCard } from '../../components/AudiobookCard';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { TabStrip } from '../../components/TabStrip';
 import { StateView } from '../../components/StateView';
 import { ModalBottomSheet } from '../../components/ModalBottomSheet';
@@ -24,6 +25,7 @@ import { offline } from '../../storage/offline';
 import { usePlayer } from '../../contexts/PlayerContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useNetwork } from '../../contexts/NetworkContext';
 import { useResource } from '../../hooks/useResource';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { Audiobook } from '../../types/audiobook';
@@ -37,24 +39,33 @@ export function LibraryScreen() {
   const { loadAudiobook, loadOffline } = usePlayer();
   const { user } = useAuth();
   const { t, tx } = useLanguage();
-  const [tab, setTab] = useState<Tab>('saved');
+  const { isOffline, checkConnection } = useNetwork();
+  const [tab, setTab] = useState<Tab>(isOffline ? 'downloads' : 'saved');
   const [playlistSheet, setPlaylistSheet] = useState(false);
   const [playlistName, setPlaylistName] = useState('');
   const [creating, setCreating] = useState(false);
 
+  // When going offline, jump straight to Downloads so the user sees playable books immediately.
+  useEffect(() => {
+    if (isOffline) setTab('downloads');
+  }, [isOffline]);
+
   const library = useResource(async () => {
-    const [saved, following, playlists, downloads, mine] = await Promise.all([
-      libraryApi.list().then((r) => r.items.map((i) => i.audiobook)),
+    const downloads = user ? await offline.list(user.id).catch(() => []) : [];
+    if (isOffline) {
+      return { saved: [] as Audiobook[], following: [] as ChannelSummary[], playlists: [] as Playlist[], downloads, mine: [] as Audiobook[] };
+    }
+    const [saved, following, playlists, mine] = await Promise.all([
+      libraryApi.list().then((r) => r.items.map((i) => i.audiobook)).catch(() => [] as Audiobook[]),
       socialApi
         .channels()
         .then((all) => all.filter((c) => c.following))
         .catch(() => [] as ChannelSummary[]),
-      playlistsApi.list(),
-      user ? offline.list(user.id).catch(() => []) : Promise.resolve([]),
-      audiobooksApi.listMine().then((r) => r.items),
+      playlistsApi.list().catch(() => [] as Playlist[]),
+      audiobooksApi.listMine().then((r) => r.items).catch(() => [] as Audiobook[]),
     ]);
     return { saved, following, playlists, downloads, mine };
-  }, [user?.id]);
+  }, [user?.id, isOffline]);
 
   const data = library.data;
 
@@ -62,7 +73,7 @@ export function LibraryScreen() {
 
   const play = async (book: Audiobook, fromDownload = false) => {
     try {
-      if (fromDownload && user) await loadOffline(book, await offline.open(book.id, user.id));
+      if (fromDownload && user) await loadOffline(book, await offline.open(book.id, user.id, { skipOnlineCheck: isOffline }));
       else await loadAudiobook(book);
       navigation.navigate('Player', { audiobookId: book.id });
     } catch (error) {
@@ -139,9 +150,11 @@ export function LibraryScreen() {
       <AppHeader
         title={t('tabLibrary')}
         subtitle={tx('আপনার সংগ্রহ', 'Your collection')}
-        rightActionText={tab === 'playlists' ? tx('+ নতুন', '+ New') : undefined}
-        onRightAction={tab === 'playlists' ? () => setPlaylistSheet(true) : undefined}
+        rightActionText={tab === 'playlists' && !isOffline ? tx('+ নতুন', '+ New') : undefined}
+        onRightAction={tab === 'playlists' && !isOffline ? () => setPlaylistSheet(true) : undefined}
       />
+
+      {isOffline ? <OfflineBanner onRecovered={library.reload} /> : null}
 
       <View style={styles.tabs}>
         <TabStrip<Tab>
@@ -159,6 +172,14 @@ export function LibraryScreen() {
 
       {library.isLoading ? (
         <StateView kind="loading" />
+      ) : isOffline && tab !== 'downloads' ? (
+        <StateView
+          kind="empty"
+          title={tx('আপনি অফলাইনে আছেন', 'You are offline')}
+          message={tx('ইন্টারনেট ছাড়া শুধু ডাউনলোড করা অডিওবুক শোনা যাবে।', 'Only downloaded audiobooks are available without an internet connection.')}
+          actionLabel={tx('ডাউনলোডে যান', 'Go to Downloads')}
+          onAction={() => setTab('downloads')}
+        />
       ) : library.error && !data ? (
         <StateView kind="error" message={library.error} actionLabel={tx('আবার চেষ্টা', 'Retry')} onAction={library.reload} />
       ) : tab === 'following' ? (

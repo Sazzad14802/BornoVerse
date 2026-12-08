@@ -32,6 +32,7 @@ import { errorMessage } from '../../api/client';
 import { usePlayer } from '../../contexts/PlayerContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useNetwork } from '../../contexts/NetworkContext';
 import { useResource } from '../../hooks/useResource';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { SharedStackParamList } from '../../navigation/types';
@@ -67,6 +68,7 @@ export function PlayerScreen() {
   const requestedId = useRoute<RouteProp<SharedStackParamList, 'Player'>>().params?.audiobookId;
   const { t, tx, isEnglish } = useLanguage();
   const { user } = useAuth();
+  const { isOffline: networkOffline } = useNetwork();
   const player = usePlayer();
   const {
     audiobook,
@@ -93,14 +95,25 @@ export function PlayerScreen() {
   // Server copy of the book (tags, access) plus this listener's saved/downloaded state.
   const info = useResource(async () => {
     if (!bookId) return null;
-    const [book, saved, downloads] = await Promise.all([
-      audiobooksApi.get(bookId),
-      isMember ? libraryApi.isSaved(bookId).catch(() => false) : Promise.resolve(false),
-      user ? offline.list(user.id).catch(() => []) : Promise.resolve([]),
-    ]);
-    const channel = book.channel_id && isMember ? await socialApi.channel(book.channel_id).catch(() => null) : null;
-    return { book, saved, downloaded: downloads.some((b) => b.id === bookId), channel };
-  }, [bookId]);
+    const localBook = user ? await offline.get(bookId, user.id).catch(() => null) : null;
+    if (networkOffline) {
+      if (localBook) return { book: localBook, saved: false, downloaded: true, channel: null };
+      if (audiobook?.id === bookId) return { book: audiobook, saved: false, downloaded: isOffline, channel: null };
+      return null;
+    }
+    try {
+      const [book, saved, downloads] = await Promise.all([
+        audiobooksApi.get(bookId),
+        isMember ? libraryApi.isSaved(bookId).catch(() => false) : Promise.resolve(false),
+        user ? offline.list(user.id).catch(() => []) : Promise.resolve([]),
+      ]);
+      const channel = book.channel_id && isMember ? await socialApi.channel(book.channel_id).catch(() => null) : null;
+      return { book, saved, downloaded: downloads.some((b) => b.id === bookId), channel };
+    } catch (error) {
+      if (localBook) return { book: localBook, saved: false, downloaded: true, channel: null };
+      throw error;
+    }
+  }, [bookId, networkOffline]);
 
   const [trackWidth, setTrackWidth] = useState(0);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -113,6 +126,7 @@ export function PlayerScreen() {
   // Offline playback may have no server copy; fall back to the loaded book.
   const book = info.data?.book ?? (audiobook?.id === bookId ? audiobook : null);
   const isCurrent = !!audiobook && audiobook.id === bookId;
+  const offlineMode = networkOffline || (isOffline && isCurrent);
   const isOwner = !!book && book.owner_id === user?.id;
   const isFree = book?.access_tier !== 'premium';
   const isLocked = !!book && !isFree && !isOwner && !isPremium(user);
@@ -122,6 +136,15 @@ export function PlayerScreen() {
     const target = info.data?.book;
     if (!requestedId || !target || target.id !== requestedId) return;
     if (audiobook?.id === requestedId || startedFor.current === requestedId) return;
+    if (networkOffline && info.data?.downloaded && user) {
+      startedFor.current = requestedId;
+      setOpenError(null);
+      offline
+        .open(target.id, user.id, { skipOnlineCheck: true })
+        .then((ch) => player.loadOffline(target, ch))
+        .catch((e) => setOpenError(errorMessage(e)));
+      return;
+    }
     // The owner can start a book that is still being generated: ready pages play
     // and newly generated ones follow on without a break.
     const ownGenerating = target.owner_id === user?.id && target.status === 'PROCESSING' && target.duration_seconds > 0;
@@ -129,7 +152,7 @@ export function PlayerScreen() {
     startedFor.current = requestedId;
     setOpenError(null);
     player.loadAudiobook(target).catch((e) => setOpenError(errorMessage(e)));
-  }, [requestedId, info.data?.book?.id, isLocked]);
+  }, [requestedId, info.data?.book?.id, isLocked, networkOffline]);
 
   if (!bookId) {
     return (
@@ -248,6 +271,10 @@ export function PlayerScreen() {
     if (downloaded) {
       await offline.remove(book.id, user.id);
       update({ downloaded: false });
+      if (isOffline && isCurrent) {
+        await player.stop();
+        navigation.goBack();
+      }
       return;
     }
     if (!isPremium(user)) {
@@ -266,8 +293,17 @@ export function PlayerScreen() {
     actions.push({ id: 'chapters', icon: 'list', label: tx('অধ্যায়', 'Chapters'), onPress: () => setSheet('chapters') });
   }
   if (isMember) {
-    actions.push({ id: 'playlist', icon: 'albums-outline', label: tx('প্লেলিস্ট', 'Playlist'), onPress: openPlaylists });
-    if (!isOffline && book.status === 'COMPLETED' && !isLocked) {
+    if (!offlineMode) {
+      actions.push({ id: 'playlist', icon: 'albums-outline', label: tx('প্লেলিস্ট', 'Playlist'), onPress: openPlaylists });
+    }
+    if (offlineMode && downloaded) {
+      actions.push({
+        id: 'offline',
+        icon: 'trash-outline',
+        label: tx('ডাউনলোড মুছুন', 'Remove'),
+        onPress: toggleOffline,
+      });
+    } else if (!offlineMode && book.status === 'COMPLETED' && !isLocked) {
       actions.push({
         id: 'offline',
         icon: downloaded ? 'checkmark-circle' : 'arrow-down-circle-outline',
@@ -278,13 +314,15 @@ export function PlayerScreen() {
       });
     }
   }
-  // Less frequent options (channel, report) live behind the three dots.
+  // Less frequent options (channel, report) live behind the three dots (online only).
   const moreOptions: { id: string; icon: PlayerAction['icon']; label: string; onPress: () => void; destructive?: boolean }[] = [];
-  if (channelId) {
-    moreOptions.push({ id: 'channel', icon: 'person-circle-outline', label: tx('চ্যানেল দেখুন', 'View channel'), onPress: openChannel });
-  }
-  if (isMember && !isOwner) {
-    moreOptions.push({ id: 'report', icon: 'flag-outline', label: tx('রিপোর্ট করুন', 'Report'), onPress: () => setSheet('report'), destructive: true });
+  if (!offlineMode) {
+    if (channelId) {
+      moreOptions.push({ id: 'channel', icon: 'person-circle-outline', label: tx('চ্যানেল দেখুন', 'View channel'), onPress: openChannel });
+    }
+    if (isMember && !isOwner) {
+      moreOptions.push({ id: 'report', icon: 'flag-outline', label: tx('রিপোর্ট করুন', 'Report'), onPress: () => setSheet('report'), destructive: true });
+    }
   }
   if (moreOptions.length) {
     actions.push({ id: 'more', icon: 'ellipsis-vertical', label: tx('আরও', 'More'), onPress: () => setSheet('more') });
@@ -326,7 +364,7 @@ export function PlayerScreen() {
               {channelName ? (
                 <Pressable
                   onPress={openChannel}
-                  disabled={!channelId}
+                  disabled={!channelId || offlineMode}
                   hitSlop={6}
                   style={({ pressed }) => [styles.channelLink, pressed && styles.pressed]}
                   accessibilityRole="link"
@@ -341,12 +379,12 @@ export function PlayerScreen() {
                   {book.author}
                 </Text>
               ) : null}
-              {channel ? (
+              {channel && !offlineMode ? (
                 <FollowButton pill channel={channel} onChange={(next) => update({ channel: { ...channel, ...next } })} />
               ) : null}
             </View>
           </View>
-          {isMember ? (
+          {isMember && !offlineMode ? (
             <Pressable
               onPress={toggleSave}
               disabled={busy === 'save'}

@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppHeader } from '../../components/AppHeader';
 import { AudiobookCard } from '../../components/AudiobookCard';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { DEFAULT_FILTERS, FilterButton, FilterSummary, filterQuery, isFiltered } from '../../components/CatalogFilters';
 import { ChannelTile } from '../../components/ChannelRow';
 import { socialApi } from '../../api/social';
@@ -19,6 +20,7 @@ import { audiobooksApi } from '../../api/audiobooks';
 import { errorMessage } from '../../api/client';
 import { usePlayer } from '../../contexts/PlayerContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useNetwork } from '../../contexts/NetworkContext';
 import { useResource } from '../../hooks/useResource';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { Audiobook, AudiobookListResponse } from '../../types/audiobook';
@@ -27,9 +29,10 @@ import { Colors, FontSizes, Radius, Spacing } from '../../theme';
 const PAGE_SIZE = 20;
 
 export function ExploreScreen() {
-  const { navigation } = useAppNavigation();
+  const { navigation, goToTab } = useAppNavigation();
   const { loadAudiobook } = usePlayer();
   const { t, tx } = useLanguage();
+  const { isOffline } = useNetwork();
 
   const [filterValues, setFilterValues] = useState(DEFAULT_FILTERS);
   const [extra, setExtra] = useState<Audiobook[]>([]);
@@ -41,10 +44,11 @@ export function ExploreScreen() {
   const first = useResource<AudiobookListResponse>(async () => {
     setExtra([]);
     setPage(1);
+    if (isOffline) return { items: [], total: 0, page: 1, size: PAGE_SIZE, pages: 0 };
     return audiobooksApi.list({ ...filters, page: 1, size: PAGE_SIZE });
-  }, [filterValues]);
+  }, [filterValues, isOffline]);
 
-  const channels = useResource(() => socialApi.channels().catch(() => []), []);
+  const channels = useResource(() => (isOffline ? Promise.resolve([]) : socialApi.channels().catch(() => [])), [isOffline]);
   const books = [...(first.data?.items ?? []), ...extra];
   const hasMore = !!first.data && page < first.data.pages;
 
@@ -109,6 +113,22 @@ export function ExploreScreen() {
       ) : null}
     </View>
   );
+
+  if (isOffline) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <AppHeader title={t('exploreTitle')} subtitle={t('exploreSub')} />
+        <OfflineBanner onRecovered={first.reload} />
+        <StateView
+          kind="empty"
+          title={tx('আপনি অফলাইনে আছেন', 'You are offline')}
+          message={tx('ক্যাটালগ দেখতে ইন্টারনেট সংযোগ প্রয়োজন। ডাউনলোড করা অডিওবুকগুলো শুনতে পারেন।', 'Connect to the internet to browse the catalog. Your downloaded audiobooks are still ready to play.')}
+          actionLabel={tx('ডাউনলোডে যান', 'Go to Downloads')}
+          onAction={() => goToTab('LibraryTab')}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
