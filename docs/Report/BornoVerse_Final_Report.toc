@@ -62,6 +62,6 @@
 \contentsline {section}{\numberline {7.3}Recommendations and Future Works}{28}{section.7.3}%
 \backentry {Appendices}{29}
 \setcounter {tocdepth}{-2}
-\contentsline {chapter}{\numberline {A}Key REST API Endpoints}{29}{appendix.A}%
+\contentsline {chapter}{\numberline {A}Key REST API Endpoints}{29}{chapter.A}%
 \setcounter {tocdepth}{2}
 \backentry {References}{30}
