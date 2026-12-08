@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Sazzad14802/BornoVerse/actions/workflows/ci.yml/badge.svg)](https://github.com/Sazzad14802/BornoVerse/actions/workflows/ci.yml)
 
-**BornoVerse** — *"A Universe Worth Listening To"* — is an audiobook streaming platform with scanned PDF-to-audio conversion for Bangla and English books. Listeners can discover and stream audiobooks, verified publishers can upload PDFs (including scanned Bangla books) to generate chapter-wise audiobooks and earn a 70% monthly listen-based revenue share, and administrators moderate content and manage finances through a web portal.
+A mono-repo containing the core services of the **BornoVerse** community-driven audiobook platform
 
 ```
 BornoVerse/
